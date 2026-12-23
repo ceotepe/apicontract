@@ -49,11 +49,19 @@ Ouvre `http://localhost:3031`, clique sur **Save**, puis ouvre `http://localhost
 
 ## Sur ton projet
 
-Il faut un front React servi par Vite, avec axios ou `fetch`, et une API locale. Lance ton API, puis, depuis le dossier d'APIContract :
+Il faut Node 22.15 ou plus récent, un front React servi par Vite, avec axios ou `fetch`, et une API locale. Dans le dossier de ton front :
 
 ```bash
-node bin/apicontract.js watch /chemin/vers/client --api http://localhost:8800
+npm install --save-dev github:ceotepe/apicontract
 ```
+
+Lance ton API, puis :
+
+```bash
+npx apicontract watch . --api http://localhost:8800 --lang fr
+```
+
+Les messages sont en anglais par défaut ; `--lang fr` les affiche en français.
 
 1. Parcours tes écrans sur `http://localhost:3031`.
 2. Lis le rapport sur `http://localhost:3031/__apicontract`.
@@ -64,10 +72,10 @@ Si ton front appelle l'API avec une adresse complète, indique la variable qui l
 
 ### Observer aussi l'API Express (facultatif)
 
-Pour repérer les champs envoyés mais jamais lus, sans modifier l'API :
+Pour repérer les champs envoyés mais jamais lus, sans modifier le code de l'API. Installe le paquet de la même façon dans le dossier de l'API, puis lance-la ainsi :
 
 ```bash
-node --import /chemin/vers/apicontract/src/register.js server.js
+node --import @ceotepe/apicontract/register server.js
 ```
 
 Les constats rejoignent le même rapport. Si `watch` n'est pas sur le port 3031, indique son adresse dans `APICONTRACT_URL`. Ignoré si `NODE_ENV=production`.
@@ -75,13 +83,13 @@ Les constats rejoignent le même rapport. Si `watch` n'est pas sur le port 3031,
 ## Surveiller les changements de l'API
 
 ```bash
-node bin/apicontract.js save /chemin/vers/client
+npx apicontract save . --lang fr
 ```
 
 `save` enregistre le contrat : les champs reçus, leurs types, et ceux que ton front lit. Après un changement de l'API, relance `watch` avec `--fresh`, parcours les écrans, puis :
 
 ```bash
-node bin/apicontract.js check /chemin/vers/client
+npx apicontract check . --lang fr
 ```
 
 Le code de sortie est 1 si un champ lu par le front a changé ou s'il y a un problème probable.
@@ -95,14 +103,16 @@ Pour obtenir le résultat ci-dessus dans l'exemple : `npm run save`, relance l'A
 
 | Niveau | Sens |
 |---|---|
-| **Problème probable** | à corriger en premier : champ lu sans précaution, NaN, route inexistante, donnée sensible… |
-| **À vérifier** | absence prévue par le code (`??`, `?.`, `if`), ou champ jamais lu : souvent normal, parfois un oubli |
+| **Problème probable** (*Probable problems*) | à corriger en premier : champ lu sans précaution, NaN, route inexistante, donnée sensible… |
+| **À vérifier** (*To check*) | absence prévue par le code (`??`, `?.`, `if`), ou champ jamais lu : souvent normal, parfois un oubli |
 
-Pour ignorer une alerte, crée `reports/<nom>/ignore.json` : `["GET /api/x", "GET /api/x champ.absent"]`, puis relance `watch`.
+Pour ignorer une alerte, crée `.apicontract/<nom>/ignore.json` : `["GET /api/x", "GET /api/x champ.absent"]`, puis relance `watch`.
 
 ## Tes données
 
-Tout reste sur ta machine. `reports/` contient des routes, des noms et des types de champs, **jamais les valeurs reçues** (un test le vérifie). Les constantes écrites dans ton code, comme `"PAID"`, peuvent y figurer. Ce dossier décrit ton application : il est exclu de git.
+Tout reste sur ta machine, dans le dossier `.apicontract/` là où tu lances la commande (`--data` permet de le changer ; une copie clonée de ce dépôt utilise `reports/`). Il contient des routes, des noms et des types de champs, **jamais les valeurs reçues** (un test le vérifie). Les constantes écrites dans ton code, comme `"PAID"`, peuvent y figurer.
+
+Ce dossier décrit ton application : ajoute `.apicontract/` à `.gitignore` si ton dépôt est public. Dans un dépôt privé, tu peux suivre `contract.json` pour partager le contrat avec ton équipe.
 
 ## Comment ça marche
 
@@ -129,6 +139,7 @@ flowchart LR
 | `src/server.js` | suit les copies du corps de la requête dans le code de l'API |
 | `src/analyze.js` | niveaux et regroupement par cause |
 | `src/contract.js`, `src/report.js` | contrat, rapport texte et HTML |
+| `src/messages.js` | textes en anglais et en français |
 | `src/vite.js`, `bin/apicontract.js` | serveur d'observation et commande |
 
 </details>
@@ -137,14 +148,14 @@ flowchart LR
 <summary>Dans un test, sans Vite</summary>
 
 ```js
-import { watch } from "apicontract";
+import { watch } from "@ceotepe/apicontract";
 const front = watch(); // watch({ fetch: true }) pour observer aussi fetch
 front.axios(axiosInstance);
 front.report();
 front.uninstall();
 ```
 
-Le paquet n'est pas sur npm : installe-le depuis son dossier. Sans annotation du code, il y a plus de fausses alertes.
+Sans annotation du code, il y a plus de fausses alertes.
 
 </details>
 
@@ -169,7 +180,6 @@ Le paquet n'est pas sur npm : installe-le depuis son dossier. Sans annotation du
 - IndexedDB et les Web Workers refusent un objet observé.
 - Les exceptions sont reliées à un champ d'après les messages de Chrome et Node. Avec deux lectures très proches, le champ désigné peut être le mauvais.
 - Essayé avec Express 4, multer 1, Vite 5 et React 18.
-- Les messages de l'outil sont en français pour l'instant.
 
 ## Contribuer
 

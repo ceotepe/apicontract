@@ -3,6 +3,7 @@ node_modules/
 
 # Données observées sur les applications (routes et champs internes) : à ne jamais publier
 /reports/
+.apicontract/
 /.cache/
 /benchmark/results/
 

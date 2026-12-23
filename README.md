@@ -11,7 +11,7 @@ The API sends `full_name`, the screen reads `fullName`: no error, just "undefine
 |---|---|
 | ![Demo shop showing NaN and undefined](docs/images/demo-app.png) | ![Report listing five probable problems](docs/images/report.png) |
 
-> **For development and testing only, never in production.** This is a young project (0.1), tested in depth on a single real app. Its messages are in French for now; there is a [short glossary](#reading-the-report) below.
+> **For development and testing only, never in production.** This is a young project (0.1), tested in depth on a single real app.
 
 ## What it detects
 
@@ -49,10 +49,16 @@ Open `http://localhost:3031`, click **Save**, then open `http://localhost:3031/_
 
 ## Use it on your project
 
-You need a React front end served by Vite, using axios or `fetch`, and an API running locally. Start your API, then run this from the APIContract folder:
+You need Node 22.15 or later, a React front end served by Vite, using axios or `fetch`, and an API running locally. In your front-end folder:
 
 ```bash
-node bin/apicontract.js watch /path/to/client --api http://localhost:8800
+npm install --save-dev github:ceotepe/apicontract
+```
+
+Start your API, then:
+
+```bash
+npx apicontract watch . --api http://localhost:8800
 ```
 
 1. Browse your screens at `http://localhost:3031`.
@@ -64,10 +70,10 @@ If your front end calls the API with a full address, pass the name of the variab
 
 ### Watch the Express API too (optional)
 
-This finds fields that are sent but never read, without changing the API:
+This finds fields that are sent but never read, without changing the API's code. In your API folder, install the package the same way, then start the API with:
 
 ```bash
-node --import /path/to/apicontract/src/register.js server.js
+node --import @ceotepe/apicontract/register server.js
 ```
 
 Findings go to the same report. If `watch` isn't on port 3031, set its address in `APICONTRACT_URL`. Ignored when `NODE_ENV=production`.
@@ -75,13 +81,13 @@ Findings go to the same report. If `watch` isn't on port 3031, set its address i
 ## Catch API changes
 
 ```bash
-node bin/apicontract.js save /path/to/client
+npx apicontract save .
 ```
 
 `save` records the contract: the fields received, their types, and which ones your front end reads. After an API change, run `watch` again with `--fresh`, browse your screens, then:
 
 ```bash
-node bin/apicontract.js check /path/to/client
+npx apicontract check .
 ```
 
 The exit code is 1 if a field your front end reads has changed, or if there is a probable problem.
@@ -95,24 +101,18 @@ To get the result above in the demo: `npm run save`, restart the API with `SHOP_
 
 | Level | Meaning |
 |---|---|
-| **Problème probable** (probable problem) | fix first: field read with no fallback, NaN, missing route, sensitive data… |
-| **À vérifier** (to check) | the code allows for the absence (`??`, `?.`, `if`), or the field is never read: often fine, sometimes a real mistake |
+| **Probable problems** | fix first: field read with no fallback, NaN, missing route, sensitive data… |
+| **To check** | the code allows for the absence (`??`, `?.`, `if`), or the field is never read: often fine, sometimes a real mistake |
 
-| In the report | In English |
-|---|---|
-| Champ absent | Missing field |
-| Champ disparu | Field no longer sent |
-| Valeur différente | Value written differently |
-| Requête différente | Request doesn't match what the API reads |
-| Route inexistante | Route doesn't exist |
-| Donnée sensible | Sensitive data |
-| Calcul invalide | Invalid calculation (NaN) |
+Messages are in English by default; add `--lang fr` for French.
 
-To ignore a finding, create `reports/<name>/ignore.json`: `["GET /api/x", "GET /api/x missing.field"]`, then restart `watch`.
+To ignore a finding, create `.apicontract/<name>/ignore.json`: `["GET /api/x", "GET /api/x missing.field"]`, then restart `watch`.
 
 ## Your data
 
-Everything stays on your machine. `reports/` holds routes, field names and types, **never the values received** (a test checks this). Constants written in your code, such as `"PAID"`, may appear. The folder describes your app, so git ignores it.
+Everything stays on your machine, in the `.apicontract/` folder where you run the command (`--data` changes it, and a cloned copy of this repository uses `reports/`). It holds routes, field names and types, **never the values received** (a test checks this). Constants written in your code, such as `"PAID"`, may appear.
+
+The folder describes your app: add `.apicontract/` to `.gitignore` if your repository is public. In a private one, you can commit `contract.json` to share the contract with your team.
 
 ## How it works
 

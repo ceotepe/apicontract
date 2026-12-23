@@ -122,7 +122,7 @@ export function watch({ fetch: withFetch = false } = {}) {
         missing[key] = { route, status, field, guarded, crashed: old?.crashed ?? false, available: Array.isArray(parent) ? null : Object.keys(parent).length, at: Date.now(), ...from };
       },
       onCoerce: (field) => {
-        if (!caller().library) crash("objet-converti", { route, field }, "est un objet, utilisé comme un texte ou un nombre");
+        if (!caller().library) crash("object-coerced", { route, field }, "coerced");
       },
       onRead: (field, value, trap) => {
         recent.push({ route, field, value });
@@ -164,8 +164,8 @@ export function watch({ fetch: withFetch = false } = {}) {
     if (dictionary === rawOf(dictionary) && isPlain(dictionary) && !Array.isArray(dictionary)) compare(key, key in dictionary ? [key] : Object.keys(dictionary).slice(0, 300), false);
   };
 
-  const crash = (kind, hit, message) => {
-    crashes[`${hit.route}|${hit.field}|${kind}`] ??= { kind, route: hit.route, field: hit.field, guarded: runtime.isGuarded(hit.field.split(".").pop()), message, at: Date.now(), ...caller() };
+  const crash = (kind, hit, message, ...args) => {
+    crashes[`${hit.route}|${hit.field}|${kind}`] ??= { kind, route: hit.route, field: hit.field, guarded: runtime.isGuarded(hit.field.split(".").pop()), message, args, at: Date.now(), ...caller() };
   };
 
   /** Relie une exception au champ qui l'a causée (messages de V8 : Chrome, Edge, Node). */
@@ -174,16 +174,16 @@ export function watch({ fetch: withFetch = false } = {}) {
     const { message } = error;
     if (/Cannot (read|set) properties of null/.test(message)) {
       const hit = recent.findLast((r) => r.value === null);
-      if (hit) crash("valeur-nulle", hit, "vaut null, et le front lit un champ à l'intérieur");
+      if (hit) crash("null-value", hit, "isNull");
     } else if (/Cannot read properties of undefined/.test(message)) {
       if (missing[lastMissing]) missing[lastMissing].crashed = true;
     } else if (/Objects are not valid as a React child/.test(message)) {
       const hit = recent.findLast((r) => isPlain(r.value) && !Array.isArray(r.value));
-      if (hit) crash("objet-converti", hit, "est un objet, et React ne peut pas l'afficher");
+      if (hit) crash("object-coerced", hit, "child");
     } else {
       const call = message.match(/(\w+)\.(\w+) is not a function/);
       const hit = call && recent.findLast((r) => r.field.split(".").pop() === call[1] && r.value != null && typeof r.value[call[2]] !== "function");
-      if (hit) crash("mauvais-type", hit, `est de type ${typeof hit.value}, et le front appelle .${call[2]}()`);
+      if (hit) crash("wrong-type", hit, "badCall", typeof hit.value, call[2]);
     }
   };
 
@@ -191,7 +191,7 @@ export function watch({ fetch: withFetch = false } = {}) {
     for (const v of operands) {
       if (typeof v !== "string" || !Number.isNaN(Number(v))) continue;
       const hit = recent.findLast((r) => r.value === v);
-      if (hit) crash("calcul-invalide", hit, "est un texte non numérique, et le calcul donne NaN");
+      if (hit) crash("invalid-calculation", hit, "notNumeric");
     }
   };
 

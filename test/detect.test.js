@@ -22,24 +22,24 @@ async function live(body, code, route = "/api/x") {
 const kinds = async (...args) => (await live(...args)).list.map((f) => `${f.kind} ${f.level}`);
 
 test("valeurs écrites autrement : codes et types signalés, texte libre à vérifier, écriture gérée ignorée", async () => {
-  assert.deepEqual(await kinds({ s: "PAID" }, "return data.s === 'paid';"), ["valeur-differente probable"]);
-  assert.deepEqual(await kinds({ s: "1" }, "return data.s === 1;"), ["valeur-differente probable"]);
+  assert.deepEqual(await kinds({ s: "PAID" }, "return data.s === 'paid';"), ["value-mismatch probable"]);
+  assert.deepEqual(await kinds({ s: "1" }, "return data.s === 1;"), ["value-mismatch probable"]);
   assert.deepEqual(await kinds({ s: "1" }, "return data.s == 1;"), []);
-  assert.deepEqual(await kinds({ s: "Riz" }, "return data.s === 'RIZ' || data.s === 'riz';"), ["valeur-differente a-verifier"]);
+  assert.deepEqual(await kinds({ s: "Riz" }, "return data.s === 'RIZ' || data.s === 'riz';"), ["value-mismatch to-check"]);
   assert.deepEqual(await kinds({ s: "PAID" }, "return data.s === 'paid' || data.s === 'PAID';"), []);
-  assert.deepEqual(await kinds({ s: "paid" }, "var L = { PAID: 'Payée' }; return L[data.s];"), ["valeur-differente probable"]);
+  assert.deepEqual(await kinds({ s: "paid" }, "var L = { PAID: 'Payée' }; return L[data.s];"), ["value-mismatch probable"]);
   assert.deepEqual(await kinds({ s: "autre" }, "var L = { PAID: 'Payée' }; return L[data.s];"), []);
 });
 
 test("objet utilisé comme un texte ou un nombre", async () => {
-  assert.deepEqual(await kinds({ t: { a: 1 } }, "return `${data.t}`;"), ["objet-converti probable"]);
-  assert.deepEqual(await kinds({ t: { a: 1 } }, "return Number(data.t);"), ["objet-converti probable"]);
+  assert.deepEqual(await kinds({ t: { a: 1 } }, "return `${data.t}`;"), ["object-coerced probable"]);
+  assert.deepEqual(await kinds({ t: { a: 1 } }, "return Number(data.t);"), ["object-coerced probable"]);
   assert.deepEqual(await kinds({ t: ["a", "b"] }, "return `${data.t}`;"), []);
 });
 
 test("nombre illisible : probable, à vérifier si le code prévoit un repli", async () => {
-  assert.deepEqual(await kinds({ p: "12 F" }, "return Number(data.p);"), ["calcul-invalide probable"]);
-  assert.deepEqual(await kinds({ p: "abc" }, "return Number(data.p) || 0;"), ["calcul-invalide a-verifier"]);
+  assert.deepEqual(await kinds({ p: "12 F" }, "return Number(data.p);"), ["invalid-calculation probable"]);
+  assert.deepEqual(await kinds({ p: "abc" }, "return Number(data.p) || 0;"), ["invalid-calculation to-check"]);
 });
 
 test("colonne de tableau : le champ lu par la bibliothèque compte comme lu par le code", () => {
@@ -130,14 +130,14 @@ test("API lancée avec --import register : rapport envoyé, réponses inchangée
 
 test("absences prévues : calcul remplacé, liste testée, liste filtrée, paramètre par défaut, clé d'une fiche liée", async () => {
   const levels = async (body, code) => (await kinds(body, code)).map((k) => k.split(" ")[1]);
-  assert.deepEqual(await levels({ id: 1 }, "return (data.sold / data.total) * 100 || 0;"), ["a-verifier", "a-verifier"]);
+  assert.deepEqual(await levels({ id: 1 }, "return (data.sold / data.total) * 100 || 0;"), ["to-check", "to-check"]);
   assert.ok((await levels({ id: 1 }, "return (data.sold / data.total) * 100 ?? 0;")).includes("probable"));
-  assert.deepEqual(await levels({ id: 1 }, "return Array.isArray(data.photos) ? data.photos : [];"), ["a-verifier"]);
-  assert.deepEqual(await levels({ id: 1 }, "return [data.city, data.zip].filter(Boolean).join(' ');"), ["a-verifier", "a-verifier"]);
+  assert.deepEqual(await levels({ id: 1 }, "return Array.isArray(data.photos) ? data.photos : [];"), ["to-check"]);
+  assert.deepEqual(await levels({ id: 1 }, "return [data.city, data.zip].filter(Boolean).join(' ');"), ["to-check", "to-check"]);
   assert.ok((await levels({ id: 1 }, "return [data.city, data.zip].join(' ');")).includes("probable"));
-  assert.deepEqual(await levels({ id: 1 }, "function f(v, p = v.product) { return p?.photo; } return f(data);"), ["a-verifier"]);
+  assert.deepEqual(await levels({ id: 1 }, "function f(v, p = v.product) { return p?.photo; } return f(data);"), ["to-check"]);
   assert.deepEqual(await levels({ id: 1 }, "function f(v, p = v.product) { return `${p}`; } return f(data);"), ["probable"]);
-  assert.deepEqual(await levels({ serviceId: 1 }, "return data.service?.promo ?? true;"), ["a-verifier"]);
+  assert.deepEqual(await levels({ serviceId: 1 }, "return data.service?.promo ?? true;"), ["to-check"]);
   assert.deepEqual(await levels({ serviceId: 1 }, "return `${data.service}`;"), ["probable"]);
   assert.deepEqual(await levels({ mode: "NEAREST" }, "return Number.isNaN(Number(data.mode)) ? data.mode : 0;"), []);
   assert.deepEqual(await levels({ mode: "NEAREST" }, "return Number(data.mode) + 1;"), ["probable"]);
@@ -163,7 +163,7 @@ test("corps de requête : copie suivie, envoi de fichier lu après coup, refus e
     done.forEach((f) => f());
     return { result, found: report().flatMap((c) => c.findings).map((f) => `${f.level} ${f.reasons[0]}`) };
   };
-  const pair = ["probable le front envoie « fullName », l'API lit « full_name »"];
+  const pair = ["probable the front end sends \"fullName\", but the API reads \"full_name\""];
   const body = { fullName: "Ama", city: "Lomé" };
   for (const late of [false, true]) {
     assert.deepEqual(send("const { ...inputs } = req.body; return [inputs.full_name, inputs.city];", body, { late }).found, pair);
@@ -171,15 +171,15 @@ test("corps de requête : copie suivie, envoi de fichier lu après coup, refus e
     assert.deepEqual(send("return [req.body.full_name, req.body.city];", body, { late }).found, pair);
     assert.deepEqual(send("const { ...inputs } = req.body; return [inputs.fullName, inputs.city, inputs.phone];", body, { late }).found, []);
     assert.deepEqual(send("const { ...inputs } = req.body; return { ...inputs };", body, { late }), { result: body, found: [] });
-    assert.deepEqual(send("const { ...inputs } = req.body; return inputs.fullName;", body, { late }).found, ["a-verifier envoyé mais jamais lu par l'API : city"]);
+    assert.deepEqual(send("const { ...inputs } = req.body; return inputs.fullName;", body, { late }).found, ["to-check sent but never read by the API: city"]);
   }
   assert.deepEqual(send("return req.body.fullName;", body, { status: 400 }).found, []);
   assert.deepEqual(send("return req.body.name;", { name: "Ama", note: "", files: [], end: "null" }).found, []); // champs laissés vides
-  assert.deepEqual(send("return req.body.categoryId;", { category: "Riz" }).found, ["probable le front envoie « category », l'API lit « categoryId »"]);
+  assert.deepEqual(send("return req.body.categoryId;", { category: "Riz" }).found, ["probable the front end sends \"category\", but the API reads \"categoryId\""]);
   const helper = "const build = (base, row) => { const src = { ...base, ...row }; return [src.full_name, src.city]; }; const { ...inputs } = req.body;";
   assert.deepEqual(send(`${helper} return build(inputs, { n: 1 });`, body), { result: [undefined, "Lomé"], found: pair });
   assert.deepEqual(send("const { ...inputs } = req.body; const data = { ...inputs, at: 1 }; return { ...data };", body), { result: { ...body, at: 1 }, found: [] });
-  assert.deepEqual(send("const { ...inputs } = req.body; return inputs.title;", { champ: "x" }, { status: 400 }).found, ["a-verifier envoyé mais jamais lu par l'API : champ ; lu mais non envoyé : title"]);
+  assert.deepEqual(send("const { ...inputs } = req.body; return inputs.title;", { champ: "x" }, { status: 400 }).found, ["to-check sent but never read by the API: champ; read but not sent: title"]);
   assert.equal(instrumentServer("for (const { ...a } of req.body) {}"), null);
 });
 
@@ -216,7 +216,7 @@ test("valeur par défaut chez le destinataire : prévue, sauf si un autre emploi
   const jsx = "const _jsx = (type, props) => type(props);";
   const level = async (code) => (await live({ row: { id: 1 } }, `${jsx} ${code}`)).list.map((f) => `${f.level} ${f.field}`);
   const tags = "const Tags = ({ tags }) => (tags || []).length;";
-  assert.deepEqual(await level(`${tags} return _jsx(Tags, { tags: data.row.tags });`), ["a-verifier row.tags"]);
+  assert.deepEqual(await level(`${tags} return _jsx(Tags, { tags: data.row.tags });`), ["to-check row.tags"]);
   assert.deepEqual(await level(`${tags} _jsx(Tags, { tags: data.row.tags }); return String(data.row.tags);`), ["probable row.tags"]);
   assert.deepEqual(await level("const show = (value) => value || ''; return show(data.row.city);"), ["probable row.city"]);
   assert.deepEqual(await level("const Tags = ({ tags }) => (tags === 'x' ? 'X' : tags); return _jsx(Tags, { tags: data.row.tags });"), ["probable row.tags"]);
@@ -229,5 +229,5 @@ test("champ rangé dans un objet imbriqué, avec un argument optionnel", async (
     const Cell = ({ tags }) => [_jsx(Tags, { tags }), _jsx(View, { fallback: { tags } })];
     const prepare = (row) => ({ tags: row?.tags });
     return _jsx(Cell, { ...prepare(data.row) });`);
-  assert.deepEqual(list.map((f) => `${f.level} ${f.field}`), ["a-verifier row.tags"]);
+  assert.deepEqual(list.map((f) => `${f.level} ${f.field}`), ["to-check row.tags"]);
 });

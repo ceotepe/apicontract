@@ -1,3 +1,4 @@
+import { messages } from "./messages.js";
 import { parentPath } from "./observe.js";
 
 /** Contrat : pour chaque route, les champs reçus, leurs types, s'ils sont toujours là et si le front les lit. */
@@ -35,26 +36,27 @@ export function mergeContracts(old, now) {
 }
 
 /** Compare une session au contrat. breaking : le front lit ce champ. Une route non visitée n'est pas jugée. */
-export function checkContract(contract, session) {
+export function checkContract(contract, session, { lang } = {}) {
+  const say = messages(lang);
   const now = makeContract(session).routes;
   const changes = [];
   for (const [route, fields] of Object.entries(contract.routes)) {
     if (!now[route]) continue;
     for (const [path, before] of Object.entries(fields)) {
       const after = now[route][path];
-      const add = (kind, detail) => changes.push({ kind, route, field: path || "(réponse)", breaking: before.read || !path, detail });
+      const add = (kind, detail) => changes.push({ kind, route, field: path || say.response, breaking: before.read || !path, detail });
       if (!after) {
         // Parent absent, null ou liste vide : on ne peut rien conclure.
         const parent = now[route][parentPath(path)];
-        if (before.always && !path.endsWith("[]") && parent?.types.includes("object")) add("champ-disparu", `était ${before.types.join(" | ")}`);
+        if (before.always && !path.endsWith("[]") && parent?.types.includes("object")) add("field-removed", say.was(before.types.join(" | ")));
         continue;
       }
       const known = before.types.filter((t) => t !== "null");
       const added = after.types.filter((t) => !before.types.includes(t));
       const changed = added.filter((t) => t !== "null");
-      if (known.length && changed.length) add("type-change", `${known.join(" | ")} → ${changed.join(" | ")}`);
-      else if (known.length && after.types.length === 1 && after.types[0] === "null" && before.types.includes("null")) changes.push({ kind: "toujours-null", route, field: path, breaking: false, detail: `était ${known.join(" | ")}, seulement null cette fois` });
-      else if (added.includes("null")) add("devenu-nullable", `${known.join(" | ")} → null possible`);
+      if (known.length && changed.length) add("type-changed", `${known.join(" | ")} → ${changed.join(" | ")}`);
+      else if (known.length && after.types.length === 1 && after.types[0] === "null" && before.types.includes("null")) changes.push({ kind: "always-null", route, field: path, breaking: false, detail: say.nullOnly(known.join(" | ")) });
+      else if (added.includes("null")) add("now-nullable", say.maybeNull(known.join(" | ")));
     }
   }
   return changes.sort((a, b) => Number(b.breaking) - Number(a.breaking));

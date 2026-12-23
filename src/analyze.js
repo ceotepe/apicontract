@@ -1,3 +1,4 @@
+import { messages } from "./messages.js";
 import { mergeShapes, parentPath } from "./observe.js";
 
 const LIST_METHODS = new Set(["map", "filter", "forEach", "reduce", "find", "some", "every", "slice", "sort", "flatMap"]);
@@ -20,16 +21,16 @@ const isSecretName = (name) => /(password|passwd|pwd|mdp|secret|private ?key|sec
 const LOGIN = /auth|login|log-in|sign-?in|sign-?up|register|token|refresh|unlock/i;
 
 /** Données sensibles reçues par le navigateur, qu'elles soient affichées ou non. */
-function secrets(route, { shape, read }) {
+function secrets(route, { shape, read }, say) {
   const found = [];
   for (const [field, { types, secret }] of Object.entries(shape)) {
     const name = leafOf(field).replace(/\[\]/g, "");
     if (!types.includes("string")) continue;
-    const add = (level, reason) => found.push({ kind: "donnee-sensible", level, route, field, reasons: [reason], group: "secret" });
-    if (secret === "hash") add("probable", "mot de passe haché envoyé au navigateur");
-    else if (isSecretName(name)) add("probable", "mot de passe ou secret envoyé au navigateur");
-    else if (secret === "jwt") { if (!LOGIN.test(route) || field.includes("[]")) add("probable", "jeton signé (JWT) envoyé au navigateur : si c'est un jeton de connexion, il permet d'agir à la place de son propriétaire"); }
-    else if (/(^t|T|_t)oken$|^api_?key$/i.test(name) && !read.includes(field)) add("a-verifier", "jeton ou clé envoyé, que le front ne lit pas");
+    const add = (level, reason) => found.push({ kind: "sensitive-data", level, route, field, reasons: [reason], group: "secret" });
+    if (secret === "hash") add("probable", say.hash);
+    else if (isSecretName(name)) add("probable", say.secret);
+    else if (secret === "jwt") { if (!LOGIN.test(route) || field.includes("[]")) add("probable", say.jwt); }
+    else if (/(^t|T|_t)oken$|^api_?key$/i.test(name) && !read.includes(field)) add("to-check", say.unreadToken);
   }
   return found;
 }
@@ -89,9 +90,10 @@ const leafOf = (path) => path.split(".").pop();
 /**
  * Transforme une session en causes classées. Deux niveaux :
  *   probable    donnée sensible, exception, valeur écrite autrement, calcul invalide, route inexistante, champ lu sans garde ou au nom presque identique ;
- *   a-verifier  champ absent dont l'absence est prévue par le code.
+ *   to-check  champ absent dont l'absence est prévue par le code.
  */
-export function analyze(session, { ignore = [] } = {}) {
+export function analyze(session, { ignore = [], lang } = {}) {
+  const say = messages(lang);
   const found = [];
   for (const m of Object.values(session.missing)) {
     const { shape = {}, read = [] } = session.routes[m.route] ?? {};
@@ -102,38 +104,37 @@ export function analyze(session, { ignore = [] } = {}) {
     const twin = siblings.find((p) => !read.includes(p) && (m.guarded ? sameField : similar)(leafOf(p), name));
     const list = LIST_METHODS.has(name) && m.available !== null;
     const reasons = [
-      list && "une liste est attendue, l'API envoie un objet",
-      m.crashed && "provoque une exception",
-      twin && `l'API envoie « ${leafOf(twin)} », que le front ne lit pas`,
-      !m.guarded && !list && "lu sans prévoir son absence",
+      list && say.objectForList,
+      m.crashed && say.throws,
+      twin && say.twin(leafOf(twin)),
+      !m.guarded && !list && say.unguarded,
     ].filter(Boolean);
-    found.push({ kind: list ? "liste-attendue" : "champ-absent", level: reasons.length ? "probable" : "a-verifier", route: m.route, field: m.field, where: m.where, reasons: reasons.length ? reasons : [m.elsewhere ? "son absence est prévue par la fonction qui le reçoit" : "son absence est prévue par le code"], available: siblings.map(leafOf) });
+    found.push({ kind: list ? "list-expected" : "missing-field", level: reasons.length ? "probable" : "to-check", route: m.route, field: m.field, where: m.where, reasons: reasons.length ? reasons : [m.elsewhere ? say.guardedElsewhere : say.guarded], available: siblings.map(leafOf) });
   }
-  for (const c of Object.values(session.crashes)) found.push({ ...c, level: c.guarded ? "a-verifier" : "probable", reasons: [c.message] });
-  for (const [route, r] of Object.entries(session.routes)) found.push(...secrets(route, r));
+  for (const c of Object.values(session.crashes)) found.push({ ...c, level: c.guarded ? "to-check" : "probable", reasons: [typeof say[c.message] === "function" ? say[c.message](...c.args) : say[c.message]] });
+  for (const [route, r] of Object.entries(session.routes)) found.push(...secrets(route, r, say));
   for (const v of Object.values(session.values)) {
     if (v.matched || v.library) continue; // le code gère aussi l'écriture reçue
-    found.push({ kind: "valeur-differente", level: v.code ? "probable" : "a-verifier", route: v.route, field: v.field, where: v.where, reasons: [typeof v.expected === v.type ? `le front attend « ${v.expected} », l'API envoie la même valeur écrite autrement` : `le front compare avec ${JSON.stringify(v.expected)}, l'API envoie un ${v.type === "string" ? "texte" : "nombre"}`] });
+    found.push({ kind: "value-mismatch", level: v.code ? "probable" : "to-check", route: v.route, field: v.field, where: v.where, reasons: [typeof v.expected === v.type ? say.sameValue(v.expected) : say.otherType(JSON.stringify(v.expected), v.type)] });
   }
-  for (const route of session.unmatched) found.push({ kind: "route-inexistante", level: "probable", route, field: "", reasons: ["l'API n'a aucune route pour cette méthode et ce chemin"] });
+  for (const route of session.unmatched) found.push({ kind: "missing-route", level: "probable", route, field: "", reasons: [say.noRoute] });
   for (const r of Object.values(session.requests)) {
-    const pairs = r.unread.flatMap((sent) => r.missing.filter((want) => sameField(sent, want, false)).map((want) => `le front envoie « ${sent} », l'API lit « ${want} »`));
+    const pairs = r.unread.flatMap((sent) => r.missing.filter((want) => sameField(sent, want, false)).map((want) => say.sentRead(sent, want)));
     if (!pairs.length && r.done === false && !r.missing.length) continue; // requête refusée : l'API s'est arrêtée avant de tout lire
-    const other = r.missing.length ? ` ; lu mais non envoyé : ${r.missing.join(", ")}` : "";
-    found.push({ kind: "requete-differente", level: pairs.length ? "probable" : "a-verifier", route: r.route, field: `${r.part} : ${r.unread.join(", ")}`, reasons: pairs.length ? pairs : [`envoyé mais jamais lu par l'API : ${r.unread.join(", ")}${other}`] });
+    found.push({ kind: "request-mismatch", level: pairs.length ? "probable" : "to-check", route: r.route, field: `${r.part}: ${r.unread.join(", ")}`, reasons: pairs.length ? pairs : [say.unread(r.unread.join(", "), r.missing.join(", "))] });
   }
 
   // Une cause = même route et même fichier.
   const causes = new Map();
   for (const f of found) {
     if (ignore.some((i) => i === f.route || i === `${f.route} ${f.field}`)) continue;
-    const key = `${f.route}|${f.kind === "requete-differente" ? "requete" : f.group ? f.group : fileOf(f.where) || parentPath(f.field)}`;
-    if (!causes.has(key)) causes.set(key, { level: "a-verifier", route: f.route, file: fileOf(f.where), findings: [] });
+    const key = `${f.route}|${f.kind === "request-mismatch" ? "requete" : f.group ? f.group : fileOf(f.where) || parentPath(f.field)}`;
+    if (!causes.has(key)) causes.set(key, { level: "to-check", route: f.route, file: fileOf(f.where), findings: [] });
     const cause = causes.get(key);
     cause.findings.push(f);
     if (f.level === "probable") cause.level = "probable";
   }
   for (const c of causes.values()) c.findings.sort((a, b) => (a.level === b.level ? 0 : a.level === "probable" ? -1 : 1));
-  const secret = (c) => Number(c.findings[0].kind === "donnee-sensible" && c.level === "probable");
+  const secret = (c) => Number(c.findings[0].kind === "sensitive-data" && c.level === "probable");
   return [...causes.values()].sort((a, b) => secret(b) - secret(a) || (a.level === b.level ? b.findings.length - a.findings.length : a.level === "probable" ? -1 : 1));
 }

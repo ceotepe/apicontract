@@ -43,7 +43,7 @@ for (const [dir, file] of Object.entries(sets)) {
     all[id] = causes;
     const truth = label !== "ok";
     // Une fuite doit être signalée comme donnée sensible, un écart autrement.
-    const flagged = causes.some((c) => c.findings.some((f) => f.level === "probable" && (label === "ok" || (label === "leak") === (f.kind === "donnee-sensible"))));
+    const flagged = causes.some((c) => c.findings.some((f) => f.level === "probable" && (label === "ok" || (label === "leak") === (f.kind === "sensitive-data"))));
     const verdict = flagged && truth ? (tp++, "trouvé       ") : flagged ? (fp++, "FAUX POSITIF ") : truth ? (fn++, causes.length ? "À VÉRIFIER   " : "RATÉ         ") : (tn++, causes.length ? "ok (à vérif.)" : "ok           ");
     console.log(`  ${verdict} ${id}  ${causes.flatMap((c) => c.findings.map((f) => `${f.kind} ${f.field || f.route}`)).join(" ; ")}`);
   }

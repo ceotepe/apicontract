@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { trackCopy, watchExpress } from "./api.js";
 import { instrumentServer } from "./server.js";
 
-if (process.env.NODE_ENV === "production") console.warn("apicontract : ignoré, NODE_ENV=production");
+if (process.env.NODE_ENV === "production") console.warn("apicontract: ignored, NODE_ENV=production");
 else {
   let express;
   try { express = nodeModule.createRequire(join(process.cwd(), "package.json"))("express"); } catch { /* ce processus n'utilise pas Express */ }

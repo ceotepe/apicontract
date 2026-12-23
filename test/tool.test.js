@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import axios from "axios";
 import { similar } from "../src/analyze.js";
 import { analyze, checkContract, instrument, makeContract, mergeSessions, watch } from "../src/index.js";
+import { languages } from "../src/messages.js";
 import { toHtml, toText } from "../src/report.js";
 
 const fake = (...bodies) => axios.create({ adapter: async (config) => ({ data: bodies.shift(), status: 200, statusText: "OK", headers: {}, config }) });
@@ -86,7 +87,7 @@ test("contrat : champ disparu, type changé, null possible ; liste vide et route
   void [base.seen[0].items[0].price, base.seen[0].items[0].name];
   const contract = makeContract(mergeSessions([base.w.snapshot()]));
   const diff = async (body, url = "/api/p") => checkContract(contract, mergeSessions([(await session(url, body)).w.snapshot()])).map((c) => `${c.kind} ${c.field} ${c.breaking}`);
-  assert.deepEqual(await diff({ items: [{ id: 1, price: "10", name: null }] }), ["devenu-nullable items[].name true", "type-change items[].price true", "champ-disparu items[].note false"]);
+  assert.deepEqual(await diff({ items: [{ id: 1, price: "10", name: null }] }), ["now-nullable items[].name true", "type-changed items[].price true", "field-removed items[].note false"]);
   assert.deepEqual(await diff({ items: [] }), []);
   assert.deepEqual(await diff({ items: [{ id: 2, price: 5, name: "Maïs", note: "y", extra: 1 }] }), []);
   assert.deepEqual(await diff({ autre: 1 }, "/api/autre"), []);
@@ -99,10 +100,11 @@ test("aucune valeur reçue n'est enregistrée", async () => {
 });
 
 test("le rapport HTML échappe les noms venus de l'API", () => {
-  const causes = [{ level: "probable", route: "GET /<script>", file: "", findings: [{ kind: "champ-absent", field: "<img src=x>", reasons: ["r"], where: "" }] }];
+  const causes = [{ level: "probable", route: "GET /<script>", file: "", findings: [{ kind: "missing-field", field: "<img src=x>", reasons: ["r"], where: "" }] }];
   const html = toHtml({ causes, changes: null, routes: [] });
   assert.doesNotMatch(html, /<script>|<img/);
-  assert.match(toText({ causes, changes: null, routes: [] }), /Problèmes probables : 1/);
+  assert.match(toText({ causes, changes: null, routes: [] }), /Probable problems: 1/);
+  assert.match(toText({ causes, changes: null, routes: [] }, { lang: "fr" }), /Problèmes probables : 1/);
 });
 
 const bin = fileURLToPath(new URL("../bin/apicontract.js", import.meta.url));
@@ -121,6 +123,13 @@ test("commande : save puis check, codes de sortie, API distante refusée", async
   await write({ price: "10" });
   const r = cli("check", here);
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /Type changé/);
+  assert.match(r.stdout, /Type changed/);
+  assert.match(cli("check", here, "--lang", "fr").stdout, /Type changé/);
+  assert.equal(cli("check", here, "--lang", "xx").status, 2);
   assert.equal(cli("watch", here, "--api", "https://api.example.com").status, 2);
+});
+
+test("messages : l'anglais et le français ont les mêmes clés, de même forme", () => {
+  const shape = (l) => Object.entries(l).map(([k, v]) => `${k} ${typeof v === "function" ? v.length : typeof v}`).sort();
+  assert.deepEqual(shape(languages.fr), shape(languages.en));
 });

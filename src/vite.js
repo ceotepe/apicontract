@@ -11,7 +11,7 @@ const SRC = dirname(fileURLToPath(import.meta.url));
 const CLIENT = "/@apicontract/client.js";
 
 /** Plugin Vite, actif uniquement en serveur de développement (apply: "serve"). */
-export function apicontract({ sessionFile, contractFile, ignore = [], fresh = false, fetch = true }) {
+export function apicontract({ sessionFile, contractFile, ignore = [], lang, fresh = false, fetch = true }) {
   let root;
   const sessions = new Map();
   const load = (file) => (file && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null);
@@ -32,7 +32,7 @@ export function apicontract({ sessionFile, contractFile, ignore = [], fresh = fa
   const results = () => {
     const session = current();
     const contract = load(contractFile);
-    return { causes: analyze(session, { ignore }), changes: contract ? checkContract(contract, session) : null, routes: Object.keys(session.routes).sort() };
+    return { causes: analyze(session, { ignore, lang }), changes: contract ? checkContract(contract, session, { lang }) : null, routes: Object.keys(session.routes).sort() };
   };
 
   /** Position dans le code servi → fichier et ligne d'origine. */
@@ -72,7 +72,7 @@ setInterval(() => {
         if (req.method !== "POST") {
           const json = req.url.startsWith("/data");
           res.setHeader("Content-Type", json ? "application/json" : "text/html; charset=utf-8");
-          res.end(json ? JSON.stringify(results()) : toHtml(results()));
+          res.end(json ? JSON.stringify(results()) : toHtml(results(), { lang }));
           return;
         }
         const chunks = [];
@@ -85,7 +85,7 @@ setInterval(() => {
             mkdirSync(dirname(sessionFile), { recursive: true });
             writeFileSync(sessionFile, JSON.stringify(current()));
             res.statusCode = 204;
-          } catch (e) { res.statusCode = 400; server.config.logger.error(`apicontract : ${e.message}`); }
+          } catch (e) { res.statusCode = 400; server.config.logger.error(`apicontract: ${e.message}`); }
           res.end();
         });
       });
@@ -101,7 +101,7 @@ setInterval(() => {
       if (!/\.(m?[jt]sx?)$/.test(file) || file.includes("/node_modules/") || !file.startsWith(join(root, "src/"))) return null;
       if (query && !/^[tv]=/.test(query)) return null;
       try { return instrument(code, { file: `/${relative(root, file)}` }); } catch (e) {
-        this.warn(`apicontract : ${relative(root, file)} non instrumenté (${e.message})`);
+        this.warn(`apicontract: ${relative(root, file)} not instrumented (${e.message})`);
         return null;
       }
     },

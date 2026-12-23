@@ -1,0 +1,102 @@
+{
+  "01-renamed-field": {
+    "label": "drift",
+    "difficulty": "easy",
+    "why": "l'API envoie full_name, le front lit fullName"
+  },
+  "02-wrong-envelope": {
+    "label": "drift",
+    "difficulty": "easy",
+    "why": "l'API enveloppe dans data, le front lit users"
+  },
+  "03-nested-field-removed": {
+    "label": "drift",
+    "difficulty": "medium",
+    "why": "profile.avatar n'existe plus, remplacé par profile.photo"
+  },
+  "04-type-change": {
+    "label": "drift",
+    "difficulty": "medium",
+    "why": "price est une chaîne, le front appelle toFixed"
+  },
+  "05-wrong-path": {
+    "label": "drift",
+    "difficulty": "easy",
+    "why": "le front appelle /api/order, la route est /api/orders"
+  },
+  "06-wrong-method": {
+    "label": "drift",
+    "difficulty": "easy",
+    "why": "le front envoie PATCH, la route est en PUT"
+  },
+  "07-array-vs-object": {
+    "label": "drift",
+    "difficulty": "medium",
+    "why": "l'API est passée d'un tableau à un objet paginé"
+  },
+  "08-request-body-name": {
+    "label": "drift",
+    "difficulty": "hard",
+    "why": "le front envoie qty, l'API lit quantity"
+  },
+  "09-error-shape": {
+    "label": "drift",
+    "difficulty": "hard",
+    "why": "en erreur l'API envoie message, le front lit error"
+  },
+  "10-hidden-in-service": {
+    "label": "drift",
+    "difficulty": "hard",
+    "why": "la réponse est construite dans une fonction qui ne renvoie pas phone"
+  },
+  "11-nullable-parent": {
+    "label": "drift",
+    "difficulty": "hard",
+    "why": "customer vaut null pour un invité, le front lit customer.name sans garde"
+  },
+  "12-exact-match": {
+    "label": "ok",
+    "difficulty": "easy",
+    "why": "le front lit exactement ce qui est envoyé"
+  },
+  "13-extra-field": {
+    "label": "ok",
+    "difficulty": "easy",
+    "why": "l'API envoie des champs en plus, sans effet sur le front"
+  },
+  "14-guarded-optional": {
+    "label": "ok",
+    "difficulty": "medium",
+    "why": "promo peut manquer, mais le front le prévoit"
+  },
+  "15-endpoints-map": {
+    "label": "ok",
+    "difficulty": "medium",
+    "why": "URL construite depuis une constante et un gabarit"
+  },
+  "16-two-shapes": {
+    "label": "ok",
+    "difficulty": "hard",
+    "why": "deux formes de réponse, le front teste avant de lire"
+  },
+  "17-destructure-rename": {
+    "label": "ok",
+    "difficulty": "medium",
+    "why": "le front renomme lui-même full_name en fullName"
+  },
+  "18-api-mapper": {
+    "label": "ok",
+    "difficulty": "hard",
+    "why": "l'API convertit les colonnes en camelCase avant l'envoi"
+  },
+  "19-paginated-list": {
+    "label": "ok",
+    "difficulty": "medium",
+    "why": "enveloppe paginée lue correctement, avec paramètres de requête"
+  },
+  "20-passed-to-child": {
+    "label": "ok",
+    "difficulty": "hard",
+    "why": "l'objet entier est passé à une autre fonction qui lit les bons champs"
+  }
+}

@@ -1,0 +1,6 @@
+import axiosInstance from "../../../http.js";
+
+export async function view() {
+  const { data } = await axiosInstance.get("/api/lots");
+  return data.lots.map((l) => l.expiryDate);
+}

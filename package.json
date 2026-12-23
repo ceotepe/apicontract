@@ -1,0 +1,48 @@
+{
+  "name": "apicontract",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Finds mismatches between what your API sends and what your React front end reads, without types or OpenAPI",
+  "keywords": [
+    "api",
+    "contract",
+    "react",
+    "express",
+    "vite",
+    "axios",
+    "testing",
+    "debugging",
+    "api-drift"
+  ],
+  "license": "MIT",
+  "author": "ceotepe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ceotepe/apicontract.git"
+  },
+  "engines": {
+    "node": ">=22.15"
+  },
+  "type": "module",
+  "bin": {
+    "apicontract": "bin/apicontract.js"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./vite": "./src/vite.js",
+    "./register": "./src/register.js"
+  },
+  "scripts": {
+    "verify": "node benchmark/verify.js",
+    "tools": "node benchmark/tools.js",
+    "measure": "node benchmark/measure.js",
+    "simulate": "node benchmark/simulate.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "acorn": "^8.19.2",
+    "axios": "^1.8.4",
+    "express": "^4.19.2",
+    "magic-string": "^1.5.2"
+  }
+}

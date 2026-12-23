@@ -1,0 +1,50 @@
+{
+  "h01-silent-fallback": {
+    "label": "drift",
+    "why": "l'API envoie order_list, le front lit orders avec un repli qui masque l'erreur"
+  },
+  "h02-swallowed-null": {
+    "label": "drift",
+    "why": "customer est null et l'exception est avalée par un try/catch"
+  },
+  "h03-silent-nan": {
+    "label": "drift",
+    "why": "total est une chaîne à virgule, le calcul donne NaN sans exception"
+  },
+  "h04-query-param": {
+    "label": "drift",
+    "why": "le front envoie agency, l'API lit agencyId"
+  },
+  "h05-list-item-field": {
+    "label": "drift",
+    "why": "dans une liste filtrée puis transformée, customer_name au lieu de customerName"
+  },
+  "h06-error-flag-check": {
+    "label": "ok",
+    "why": "le front teste data.error, que l'API n'envoie jamais en cas de succès"
+  },
+  "h07-sparse-list": {
+    "label": "ok",
+    "why": "phone manque sur la première ligne mais existe sur la deuxième"
+  },
+  "h08-empty-list": {
+    "label": "ok",
+    "why": "liste vide, le front le prévoit"
+  },
+  "h09-copy-and-sort": {
+    "label": "ok",
+    "why": "copie, tri, sérialisation et parcours des clés"
+  },
+  "h10-optional-body": {
+    "label": "ok",
+    "why": "note est facultatif et non envoyé, tout le reste est lu"
+  },
+  "h11-optional-and-extra-body": {
+    "label": "ok",
+    "why": "le front envoie updatedAt en trop et l'API lit description, facultatif"
+  },
+  "h12-legit-404": {
+    "label": "ok",
+    "why": "vraie ressource introuvable, le front affiche le message"
+  }
+}

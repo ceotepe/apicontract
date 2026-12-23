@@ -1,0 +1,41 @@
+# Dépendances
+node_modules/
+
+# Données observées sur les applications (routes et champs internes) : à ne jamais publier
+/reports/
+/.cache/
+/benchmark/results/
+
+# Rapports exportés avec « report --html »
+rapport*.html
+report*.html
+
+# Secrets et réglages locaux
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.npmrc
+
+# Bases et copies de données
+*.sql
+*.dump
+*.sqlite
+*.sqlite3
+*.db
+
+# Journaux, archives, fichiers temporaires
+*.log
+*.tgz
+coverage/
+dist/
+tmp/
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.claude/
+*.swp

@@ -1,0 +1,78 @@
+{
+  "t01-guard-in-component": {
+    "label": "ok",
+    "why": "le composant prévoit une liste absente"
+  },
+  "t02-adapter-then-child": {
+    "label": "ok",
+    "why": "objet préparé, étalé dans un composant, puis transmis à un autre qui prévoit l'absence"
+  },
+  "t03-props-member": {
+    "label": "ok",
+    "why": "absence prévue par props.note ?? …"
+  },
+  "t04-early-return": {
+    "label": "ok",
+    "why": "sortie anticipée si la remise manque"
+  },
+  "t05-default-declared-later": {
+    "label": "ok",
+    "why": "valeur par défaut d'une fonction déclarée plus bas"
+  },
+  "t06-options-object": {
+    "label": "ok",
+    "why": "option facultative d'un objet d'options"
+  },
+  "t07-destructured-in-body": {
+    "label": "ok",
+    "why": "valeur par défaut dans une déstructuration interne"
+  },
+  "t08-conditional-in-helper": {
+    "label": "ok",
+    "why": "la fonction teste le champ avant de l'utiliser"
+  },
+  "t09-variable-then-fallback": {
+    "label": "ok",
+    "why": "champ mis dans une variable, puis repli"
+  },
+  "t10-three-levels": {
+    "label": "ok",
+    "why": "transmis deux fois avant d'être prévu"
+  },
+  "t11-default-props": {
+    "label": "ok",
+    "why": "valeur par défaut dans defaultProps"
+  },
+  "t12-child-shows-it": {
+    "label": "drift",
+    "why": "le composant affiche le champ sans rien prévoir"
+  },
+  "t13-tolerant-formatter": {
+    "label": "drift",
+    "why": "le formateur accepte tout, la date n'arrive jamais"
+  },
+  "t14-other-prop-guarded": {
+    "label": "drift",
+    "why": "le composant prévoit l'absence d'un autre champ"
+  },
+  "t15-also-read-directly": {
+    "label": "drift",
+    "why": "prévu dans le composant, mais aussi affiché directement"
+  },
+  "t16-adapter-used-twice": {
+    "label": "drift",
+    "why": "objet préparé, étalé dans un composant tolérant et lu directement ailleurs"
+  },
+  "t17-forwarded-unguarded": {
+    "label": "drift",
+    "why": "transmis à un second composant qui ne prévoit rien"
+  },
+  "t18-used-before-test": {
+    "label": "drift",
+    "why": "utilisé avant d'être testé : exception"
+  },
+  "t19-wrong-argument-guarded": {
+    "label": "drift",
+    "why": "la valeur par défaut porte sur un autre argument"
+  }
+}

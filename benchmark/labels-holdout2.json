@@ -1,0 +1,62 @@
+{
+  "n01-fallback-unrelated-name": {
+    "label": "drift",
+    "why": "l'API envoie results, le front lit rows avec un repli"
+  },
+  "n02-null-in-promise-catch": {
+    "label": "drift",
+    "why": "null, exception avalée par .catch()"
+  },
+  "n03-nan-in-reduce": {
+    "label": "drift",
+    "why": "prix texte avec espace, somme NaN"
+  },
+  "n04-extra-envelope": {
+    "label": "drift",
+    "why": "le front lit data.data.user, l'erreur est avalée"
+  },
+  "n05-enum-value": {
+    "label": "drift",
+    "why": "la valeur PAID est devenue paid, le libellé n'est plus trouvé"
+  },
+  "n06-body-snake-case": {
+    "label": "drift",
+    "why": "le front envoie firstName, l'API lit first_name"
+  },
+  "n07-date-field": {
+    "label": "drift",
+    "why": "createdAt attendu, created_on envoyé, date invalide"
+  },
+  "n08-default-in-child": {
+    "label": "ok",
+    "why": "logo absent, la valeur par défaut est dans le composant enfant"
+  },
+  "n09-negated-length": {
+    "label": "ok",
+    "why": "alerts peut manquer, testé par !x?.length"
+  },
+  "n10-in-operator": {
+    "label": "ok",
+    "why": "présence testée avec in"
+  },
+  "n11-destructure-default": {
+    "label": "ok",
+    "why": "valeur par défaut dans la déstructuration"
+  },
+  "n12-ternary-optional": {
+    "label": "ok",
+    "why": "nickname facultatif, testé par un ternaire"
+  },
+  "n13-optional-similar-name": {
+    "label": "ok",
+    "why": "phone2 facultatif alors que phone existe et n'est pas lu"
+  },
+  "n14-dictionary-by-id": {
+    "label": "ok",
+    "why": "dictionnaire de prix par identifiant, produit sans prix"
+  },
+  "n15-error-code-compare": {
+    "label": "ok",
+    "why": "code envoyé seulement pour certaines erreurs"
+  }
+}

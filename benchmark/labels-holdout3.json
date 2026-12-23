@@ -1,0 +1,86 @@
+{
+  "s01-filter-case": {
+    "label": "drift",
+    "why": "PAID envoyé, « paid » comparé : la liste filtrée est vide"
+  },
+  "s02-switch-case": {
+    "label": "drift",
+    "why": "switch sur « admin », l'API envoie ADMIN"
+  },
+  "s03-number-as-string": {
+    "label": "drift",
+    "why": "type 1 comparé, l'API envoie \"1\""
+  },
+  "s04-label-separator": {
+    "label": "drift",
+    "why": "IN_PROGRESS attendu, « in progress » envoyé"
+  },
+  "s05-includes-case": {
+    "label": "drift",
+    "why": "includes sur des valeurs en majuscules"
+  },
+  "s06-password-hash": {
+    "label": "leak",
+    "why": "mot de passe haché dans une liste",
+    "secret": "$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234"
+  },
+  "s07-session-token": {
+    "label": "leak",
+    "why": "jeton de session dans un journal",
+    "secret": "eyJhbGciOiJIUzI1NiJ9.eyJpZCI6InRlc3QifQ.c2lnbmF0dXJlLWRlLXRlc3Q"
+  },
+  "s08-hash-other-name": {
+    "label": "leak",
+    "why": "hachage sous un nom inhabituel",
+    "secret": "$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234"
+  },
+  "s09-plain-secret": {
+    "label": "leak",
+    "why": "mot de passe SMTP en clair dans les réglages",
+    "secret": "motdepasse-de-test"
+  },
+  "s10-object-to-number": {
+    "label": "drift",
+    "why": "total devenu un objet, Number() donne NaN"
+  },
+  "s11-form-response": {
+    "label": "drift",
+    "why": "la réponse du formulaire est enveloppée"
+  },
+  "s12-login-token": {
+    "label": "ok",
+    "why": "la connexion renvoie un jeton, c'est son rôle"
+  },
+  "s13-password-metadata": {
+    "label": "ok",
+    "why": "informations sur le mot de passe, pas le mot de passe"
+  },
+  "s14-other-valid-value": {
+    "label": "ok",
+    "why": "OPEN comparé à PAID : simplement une autre valeur"
+  },
+  "s15-unknown-label": {
+    "label": "ok",
+    "why": "libellé inconnu, le code brut est affiché"
+  },
+  "s16-device-token": {
+    "label": "ok",
+    "why": "jeton d'appairage affiché exprès"
+  },
+  "s17-free-text-case": {
+    "label": "ok",
+    "why": "texte libre qui ne diffère que par la casse, repli prévu"
+  },
+  "s18-id-as-string": {
+    "label": "ok",
+    "why": "identifiant converti avant comparaison"
+  },
+  "s19-default-in-callee": {
+    "label": "ok",
+    "why": "valeur par défaut dans la fonction appelée"
+  },
+  "s20-optional-second-line": {
+    "label": "ok",
+    "why": "deuxième ligne d'adresse facultative"
+  }
+}

@@ -7,11 +7,14 @@ Sans types, sans OpenAPI, sans modifier ton code : tu utilises ton application, 
 
 L'API envoie `full_name`, l'écran lit `fullName` : aucune erreur, juste « undefined » à l'écran. APIContract montre le champ, la route et la ligne.
 
-| L'application | Ce que trouve APIContract |
-|---|---|
-| ![Boutique d'exemple affichant NaN et undefined](docs/images/demo-app.png) | ![Rapport listant cinq problèmes probables](docs/images/report.png) |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ceotepe/apicontract/main/docs/images/overview-fr-dark.png">
+  <img src="https://raw.githubusercontent.com/ceotepe/apicontract/main/docs/images/overview-fr-light.png" alt="À gauche, une boutique d'exemple affiche NaN, undefined et un mauvais statut. À droite, le champ, la route et la ligne en cause pour chaque problème.">
+</picture>
 
-> **Pour le développement et les tests uniquement, jamais en production.** Projet jeune (0.1), éprouvé sur une seule vraie application.
+[Voir la page complète du rapport](docs/images/report.png)
+
+> **Pour le développement et les tests uniquement, jamais en production.** Projet jeune (0.1), éprouvé sur une vraie application et essayé sur quatre applications open source.
 
 ## Ce qu'il détecte
 
@@ -177,9 +180,8 @@ Sans annotation du code, il y a plus de fausses alertes.
 - Côté API, une copie faite autrement (`Object.assign`, boucle, bibliothèque de validation) compte comme une lecture de tous les champs.
 - Les clés calculées (`data[mois]`) ne sont pas suivies.
 - Un champ parfois `null` au moment du `save` n'alerte pas s'il devient toujours `null` : c'est seulement affiché avec `--all`.
-- IndexedDB et les Web Workers refusent un objet observé.
 - Les exceptions sont reliées à un champ d'après les messages de Chrome et Node. Avec deux lectures très proches, le champ désigné peut être le mauvais.
-- Un champ absent lu sur une copie (`{ ...user }`, `Object.assign`, lodash, zod, `structuredClone`, valtio, brouillon Immer) n'est pas signalé par `watch` seul. `save` puis `check` suit encore la plupart des copies, mais pas les stores MobX.
+- Les copies faites avec `{ ...user }`, `Object.assign({}, user)` ou `const { id, ...reste } = user` sont suivies. Un champ absent lu sur une autre sorte de copie (lodash, zod, `structuredClone`, valtio, Redux Toolkit) n'est pas signalé par `watch` seul. `save` puis `check` suit encore la plupart des copies, mais pas les stores MobX.
 - Essayé avec Node 20.19 à 25, Vite 4 à 8, React 17 à 19, Express 4 et 5, npm, pnpm et yarn, sur macOS et Linux. Pas essayé sous Windows, ni dans Firefox ou Safari.
 
 ## Contribuer

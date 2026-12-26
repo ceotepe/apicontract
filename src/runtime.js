@@ -23,6 +23,10 @@ export function makeStub() {
     q: (_, value) => value, //  texte converti en nombre
     c() {}, //                  exception reçue par un catch
     k: (fn) => fn, //           fonction passée à .catch()
+    l: () => 0, //              début d'une copie
+    e: (source) => source, //   objet recopié
+    m: (_, copy) => copy, //    fin de la copie
+    r: (_, rest) => rest, //    reste d'une déstructuration
     a(axios) { this.pending.push(axios); return axios; }, // instance axios créée
   };
 }
@@ -33,18 +37,19 @@ export const HEADER = `var __apc = (globalThis.__apc ??= (${oneLine})()); `;
 export const runtime = () => (globalThis.__apc ??= makeStub());
 
 /** Active les vraies fonctions ; renvoie de quoi les retirer. */
-export function activate({ onError, onNaN, onAxios, onCompare, onLookup }) {
+export function activate({ onError, onNaN, onAxios, onCompare, onLookup, onCopy }) {
   const apc = runtime();
   const idle = makeStub();
   const stack = []; // noms gardés, ou { to, name } : champ transmis
   const pending = new WeakMap(); // fonction → champs absents partis dans l'objet qu'elle renvoie
+  const copies = []; // copies en cours, chacune avec les objets recopiés
   let scheduled = false;
-  const push = (names) => {
-    const index = stack.length;
-    stack.push(names);
+  const push = (names, list = stack) => {
+    const index = list.length;
+    list.push(names);
     if (!scheduled) {
       scheduled = true;
-      queueMicrotask(() => { scheduled = false; stack.length = 0; }); // après une exception, rien ne reste gardé
+      queueMicrotask(() => { scheduled = false; stack.length = 0; copies.length = 0; }); // après une exception, rien ne reste gardé
     }
     return index;
   };
@@ -55,7 +60,11 @@ export function activate({ onError, onNaN, onAxios, onCompare, onLookup }) {
     if (list) list.push(t); else pending.set(t.fn, [t]);
   };
   Object.assign(apc, {
-    g: push,
+    g: (names) => push(names),
+    l: () => push([], copies),
+    e(source) { copies.at(-1)?.push(source); return source; },
+    m(index, copy) { const sources = copies[index] ?? []; copies.length = index; return onCopy ? onCopy(copy, sources) : copy; },
+    r(removed, rest) { const sources = copies.pop() ?? []; return onCopy ? onCopy(rest, sources, removed) : rest; },
     v: (fn, at, key, name) => push({ to: { fn, at, key }, name }),
     x(fn) { if (typeof fn === "function") pending.delete(fn); return fn; },
     y(fn, value, to, at) {

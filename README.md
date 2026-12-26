@@ -7,11 +7,14 @@ No types, no OpenAPI, no changes to your code: you use your app, the tool watche
 
 The API sends `full_name`, the screen reads `fullName`: no error, just "undefined" on the page. APIContract shows you the field, the route and the line.
 
-| The app | What APIContract finds |
-|---|---|
-| ![Demo shop showing NaN and undefined](docs/images/demo-app.png) | ![Report listing five probable problems](docs/images/report.png) |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ceotepe/apicontract/main/docs/images/overview-en-dark.png">
+  <img src="https://raw.githubusercontent.com/ceotepe/apicontract/main/docs/images/overview-en-light.png" alt="Left: a demo shop showing NaN, undefined and a wrong status. Right: the API field, route and line behind each problem.">
+</picture>
 
-> **For development and testing only, never in production.** This is a young project (0.1), tested in depth on a single real app.
+[See the full report page](docs/images/report.png)
+
+> **For development and testing only, never in production.** This is a young project (0.1), tested in depth on one real app and tried on four open-source ones.
 
 ## What it detects
 
@@ -143,8 +146,7 @@ flowchart LR
 - It compares names, types and presence, not logic: a wrong calculation on the right fields goes unnoticed.
 - Changes of unit or date format aren't detected. A changed enum value is only detected if the code compares it.
 - Computed keys (`data[month]`) aren't tracked.
-- IndexedDB and Web Workers reject a watched object.
-- A missing field read on a copy (`{ ...user }`, `Object.assign`, lodash, zod, `structuredClone`, valtio, an Immer draft) isn't reported by `watch` alone. `save` then `check` still follows most copies, but not MobX stores.
+- Copies made with `{ ...user }`, `Object.assign({}, user)` or `const { id, ...rest } = user` are followed. A missing field read on another kind of copy (lodash, zod, `structuredClone`, valtio, Redux Toolkit) isn't reported by `watch` alone. `save` then `check` still follows most copies, but not MobX stores.
 - Tested with Node 20.19 to 25, Vite 4 to 8, React 17 to 19, Express 4 and 5, npm, pnpm and yarn, on macOS and Linux. Not tested on Windows, nor in Firefox or Safari.
 
 The full list is in the [French README](README.fr.md#limites).

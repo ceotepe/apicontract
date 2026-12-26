@@ -20,6 +20,7 @@ export const childPath = (parent, path, key) => {
 export const parentPath = (path) => (path.endsWith("[]") ? path.slice(0, -2) : path.includes(".") ? path.slice(0, path.lastIndexOf(".")) : "");
 
 const observed = new WeakMap(); // proxy → objet d'origine
+const origins = new WeakMap(); // proxy → { path, handlers, copy } : de quoi suivre une copie faite par le code
 export const rawOf = (v) => (v !== null && typeof v === "object" ? observed.get(v) ?? v : v);
 
 /** Format d'un texte sensible, reconnu à sa forme : mot de passe haché ou jeton signé. */
@@ -39,10 +40,28 @@ export function toPlain(v, seen = new Map()) {
   return out;
 }
 
+/**
+ * value vient d'être copiée depuis sources ({ ...a, x }, Object.assign, reste d'une déstructuration) : la copie est
+ * observée à son tour, au même endroit de la même réponse. Les clés mises par le code ne sont pas des champs de l'API.
+ * Deux réponses mélangées : on ne saurait pas à laquelle attribuer un champ absent, la copie n'est pas suivie.
+ */
+export function followCopy(value, sources, removed = []) {
+  const known = sources.map((s) => (s !== null && typeof s === "object" ? origins.get(s) : null)).filter(Boolean);
+  const [first] = known;
+  if (!first || !isPlain(value) || Array.isArray(value) || observed.has(value)) return value;
+  if (known.some((o) => o.path !== first.path || o.handlers.id !== first.handlers.id)) return value;
+  const raws = sources.filter((s) => s !== null && typeof s === "object" && origins.has(s));
+  const fromApi = (key) => raws.some((s) => !origins.get(s).local?.has(key) && Object.hasOwn(rawOf(s), key) && rawOf(rawOf(s)[key]) === rawOf(value[key]));
+  const local = new Set(Object.keys(value).filter((key) => !fromApi(key)));
+  for (const key of [...local, ...removed]) first.handlers.onAdd?.(first.path ? `${first.path}.${key}` : key);
+  return first.copy(value, local);
+}
+
 export function observe(root, handlers) {
   const proxies = new WeakMap(); // même objet → même proxy, pour garder les comparaisons ===
 
-  const wrap = (target, path) => {
+  /** local : clés d'une copie mises par le code, à laisser tranquilles. */
+  const wrap = (target, path, local = null) => {
     if (!isPlain(target) || observed.has(target)) return target;
     if (proxies.has(target)) return proxies.get(target);
     const get = (t, key, receiver) => {
@@ -52,10 +71,11 @@ export function observe(root, handlers) {
         const isIndex = Array.isArray(t) && /^\d+$/.test(key);
         if (!(key in t)) {
           // Index hors limites ou identifiant absent d'un dictionnaire : pas un écart de contrat.
-          if (!isId(key) && !PROBES.has(key) && !key.startsWith("@@")) handlers.onMissing?.(path ? `${path}.${key}` : key, t, key);
+          if (!isId(key) && !PROBES.has(key) && !key.startsWith("@@")) handlers.onMissing?.(path ? `${path}.${key}` : key, t, key, local !== null);
           return value;
         }
         if (!Object.hasOwn(t, key) || (Array.isArray(t) && !isIndex)) return value; // méthodes, length
+        if (local?.has(key)) return value;
         const p = childPath(t, path, key);
         handlers.onRead?.(p, rawOf(value), get);
         const d = Object.getOwnPropertyDescriptor(t, key);
@@ -69,9 +89,16 @@ export function observe(root, handlers) {
       preventExtensions(t) {
         for (const key of Object.keys(t)) {
           const d = Object.getOwnPropertyDescriptor(t, key);
-          if (d.writable) t[key] = wrap(t[key], childPath(t, path, key));
+          if (d.writable && !local?.has(key)) t[key] = wrap(t[key], childPath(t, path, key));
         }
         return Reflect.preventExtensions(t);
+      },
+      defineProperty(t, key, descriptor) {
+        if (local && typeof key === "string") {
+          if (!Object.hasOwn(t, key)) handlers.onAdd?.(path ? `${path}.${key}` : key);
+          local.add(key);
+        }
+        return Reflect.defineProperty(t, key, descriptor);
       },
       ownKeys(t) {
         handlers.onKeys?.(path, t);
@@ -80,6 +107,7 @@ export function observe(root, handlers) {
     });
     proxies.set(target, proxy);
     observed.set(proxy, target);
+    origins.set(proxy, { path, handlers, local, copy: (value, keys) => wrap(value, path, keys) });
     return proxy;
   };
 

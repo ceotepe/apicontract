@@ -133,3 +133,13 @@ Le contrat avertit aussi pour 250 des 255 pannes sans effet sur le texte : les c
 Dans les 26 façons, un même champ mal nommé est lu : 15 cas sur 25 sont signalés sans contrat. Les 10 autres recopient les données avant de les lire.
 Une lecture correcte sert de témoin et n'est pas signalée.
 Pas testé : Windows, Firefox, Safari.
+
+## Suivi des copies (version 0.1.5)
+`{ ...user, x: 1 }`, `Object.assign({}, user)` et `const { id, ...reste } = user` restent reliés à la réponse de l'API.
+Les champs ajoutés ou retirés par le code lui-même ne déclenchent pas d'alerte « probable ».
+
+- **Pannes simulées, sans contrat :** 555 sur 734 au lieu de 552, sans alerte inutile en plus.
+- **121 470 exécutions de programmes tirés au hasard**, avec et sans instrumentation : aucune différence.
+- **Trois applications open source**, même parcours en 0.1.4 et 0.1.5 : exactement les mêmes constats, donc aucune fausse alerte en plus.
+- **15 usages** (useState, useReducer, React Query, Zustand, historique, IndexedDB, Web Worker…) : affichage identique.
+  IndexedDB, les Web Workers et l'historique acceptent maintenant un objet observé.

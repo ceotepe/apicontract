@@ -218,3 +218,63 @@ test("XMLHttpRequest : texte puis JSON.parse, ou réponse json ; axios n'est pas
   assert.equal(JSON.parse(get("/x").responseText).user.fullName, undefined);
   globalThis.XMLHttpRequest = before;
 });
+
+/** Exécute du code instrumenté sur une réponse observée ; renvoie les champs signalés et le résultat. */
+function runCopy(source, data = { id: 1, full_name: "Ama", status: "PAID", address: { city: "Lomé" } }, other) {
+  const w = watch();
+  const app = { interceptors: { response: { use: (ok) => { app.ok = ok; return 0; }, eject() {} } } };
+  w.axios(app);
+  const receive = (body, url) => app.ok({ data: body, status: 200, config: { method: "get", url } }).data;
+  const code = instrument(`export function run(u, v) { ${source} }`, { file: "/a.js" })?.code ?? `export function run(u, v) { ${source} }`;
+  const run = new Function(`${code.replace("export function", "function").replace(/^export /gm, "")}\nreturn run;`)();
+  try {
+    const result = run(receive(data, "/u"), other && receive(other, "/v"));
+    const found = w.report().flatMap((c) => c.findings.map((f) => `${f.level} ${f.kind === "missing-field" ? "" : `${f.kind} `}${f.field}`));
+    return { found, result };
+  } finally { w.uninstall(); }
+}
+
+test("copies suivies : étalement, Object.assign, reste, copie de copie", () => {
+  for (const source of [
+    "const c = { ...u, extra: 1 }; return `${c.fullName}`;",
+    "const c = Object.assign({}, u, { extra: 1 }); return `${c.fullName}`;",
+    "const { id, ...c } = u; return `${c.fullName}`;",
+    "const a = { ...u }; const c = { ...a, b: { ...a.address } }; return `${c.fullName}`;",
+    "const c = [u].map((x) => ({ ...x }))[0]; return `${c.fullName}`;",
+  ]) assert.deepEqual(runCopy(source), { found: ["probable fullName"], result: "undefined" }, source);
+  assert.deepEqual(runCopy("const c = { ...u, address: { ...u.address } }; return `${c.address.town}`;").found, ["probable address.town"]); // copie dans la copie
+  assert.deepEqual(runCopy("const c = { ...u }; return `${c.address.town}`;").found, ["probable address.town"]);
+});
+
+test("copies : ce que le code ajoute ou retire lui-même n'est jamais une alerte", () => {
+  for (const source of [
+    "const rows = [{ ...u, selected: true }, { ...u }]; return rows.map((r) => `${r.selected}`).join();",
+    "const c = { ...u }; const before = `${c.note}`; c.note = 'x'; return before;",
+    "const { id, ...c } = u; return `${c.id}`;",
+    "const c = { ...u, status: 'paid' }; return c.status === 'PAID';", // valeur du code, pas de l'API
+    "const c = { ...u, filter: {} }; return `${c.filter.text}`;",
+    "const c = { ...{ size: 1 }, ...u }; return `${c.size}`;",
+  ]) assert.deepEqual(runCopy(source).found, [], source);
+  assert.deepEqual(runCopy("const c = { ...u, ...v }; return `${c.absent}`;", undefined, { b: 1 }).found, []); // deux réponses mélangées
+  assert.deepEqual(runCopy("const c = { ...u, x: v?.y }; return `${u.fullName}`;").found, ["probable fullName"]);
+});
+
+test("copies : le résultat du code ne change pas", () => {
+  for (const source of [
+    "const c = { ...u, id: 2, ...{ z: 1 } }; delete c.status; c.k = { a: 1 }; return JSON.stringify([c, Object.keys(c), 'id' in c, c.k === c.k]);",
+    "const { id, status: s = 1, address: { city }, ...rest } = u; return JSON.stringify([id, s, city, rest]);",
+    "const { a = 1, ...rest } = null ?? {}; return JSON.stringify([a, rest]);",
+    "let n = 0; const f = () => { n++; return u; }; const c = { ...f(), ...(n ? { n } : {}) }; return JSON.stringify([c, n]);",
+    "const c = Object.freeze({ ...u, k: { a: 1 } }); return JSON.stringify([c.k.a, c.address.city, Object.isFrozen(c)]);",
+    "try { return { ...u, x: null.y }; } catch (e) { return JSON.stringify({ ...u, y: 1 }); }",
+    "for (const { id, ...r } of [u]) return JSON.stringify(r);",
+    "const g = ({ id, ...r }) => r; return JSON.stringify(g({ ...u }));",
+  ]) {
+    const plain = new Function("u", source)({ id: 1, full_name: "Ama", status: "PAID", address: { city: "Lomé" } });
+    assert.equal(runCopy(source).result, plain, source);
+  }
+});
+
+test("composant qui reçoit un objet étalé : ses propriétés facultatives ne sont pas des champs de l'API", () => {
+  assert.deepEqual(runCopy("const _jsx = (type, props) => type(props); return _jsx((p) => `${p.onClick}`, { ...u });").found, []);
+});

@@ -1,4 +1,4 @@
-import { isId, isPlain, mergeShapes, observe, rawOf, shapeOf, toPlain } from "./observe.js";
+import { followCopy, isId, isPlain, mergeShapes, observe, rawOf, shapeOf, toPlain } from "./observe.js";
 import { activate } from "./runtime.js";
 import { analyze, mergeSessions, similar } from "./analyze.js";
 
@@ -52,7 +52,7 @@ function patchGetter(owner, name, make) {
   return () => Object.defineProperty(owner, name, original);
 }
 
-// structuredClone et BroadcastChannel refusent un Proxy : on retente avec une copie simple.
+// structuredClone, IndexedDB, les Web Workers et l'historique refusent un Proxy : on retente avec une copie simple.
 const retryPlain = (original) => function patched(value, ...rest) {
   try { return original.call(this, value, ...rest); } catch (e) {
     if (e?.name !== "DataCloneError") throw e;
@@ -69,6 +69,7 @@ export function watch({ fetch: withFetch = false } = {}) {
   const missing = {};
   const crashes = {};
   const values = {}; // comparaisons entre un champ et une constante du code
+  const added = new Set(); // "route|champ" mis par le code sur une copie
   const unmatched = new Set();
   const undo = [];
   const instances = new WeakSet();
@@ -113,7 +114,9 @@ export function watch({ fetch: withFetch = false } = {}) {
     const known = (routes[route] ??= { shape: Object.create(null), read: [] });
     mergeShapes(known.shape, shapeOf(data));
     return observe(data, {
-      onMissing: (field, parent, name) => {
+      id: route,
+      onAdd: (field) => added.add(`${route}|${field}`),
+      onMissing: (field, parent, name, copy) => {
         const key = `${route}|${field}`;
         const guarded = runtime.isGuarded(name);
         const old = missing[key];
@@ -124,10 +127,11 @@ export function watch({ fetch: withFetch = false } = {}) {
           if (to) { if (!list.some((t) => t.at !== "ret" && t.fn === to.fn && t.at === to.at && t.key === to.key)) list.push(to); sent.set(key, list.length > 500 ? null : list); }
           else if (!caller().library) sent.set(key, null);
         }
+        if (old && !copy && !guarded) old.copy = false;
         if (old && !old.library && (!old.guarded || guarded)) return; // rien de plus parlant à noter
         const from = readBy(name);
         if (old && from.library && !old.library) return;
-        missing[key] = { route, status, field, guarded, crashed: old?.crashed ?? false, available: Array.isArray(parent) ? null : Object.keys(parent).length, at: Date.now(), ...from };
+        missing[key] = { route, status, field, guarded, copy: copy && old?.copy !== false, crashed: old?.crashed ?? false, available: Array.isArray(parent) ? null : Object.keys(parent).length, at: Date.now(), ...from };
       },
       onCoerce: (field) => {
         if (!caller().library) crash("object-coerced", { route, field }, "coerced");
@@ -213,10 +217,12 @@ export function watch({ fetch: withFetch = false } = {}) {
     undo.push(() => { instance.interceptors.response.eject(id); instances.delete(instance); });
   };
 
-  const runtime = activate({ onError: captureError, onNaN, onAxios: watchAxios, onCompare: compare, onLookup });
+  const runtime = activate({ onError: captureError, onNaN, onAxios: watchAxios, onCompare: compare, onLookup, onCopy: followCopy });
   undo.push(runtime.deactivate);
   undo.push(patch(globalThis, "structuredClone", retryPlain));
-  undo.push(patch(globalThis.BroadcastChannel?.prototype, "postMessage", retryPlain));
+  for (const type of ["BroadcastChannel", "MessagePort", "Worker"]) undo.push(patch(globalThis[type]?.prototype, "postMessage", retryPlain));
+  for (const name of ["put", "add"]) undo.push(patch(globalThis.IDBObjectStore?.prototype, name, retryPlain));
+  for (const name of ["pushState", "replaceState"]) undo.push(patch(globalThis.History?.prototype, name, retryPlain));
 
   if (withFetch) {
     const methods = new WeakMap();
@@ -285,7 +291,8 @@ export function watch({ fetch: withFetch = false } = {}) {
     }
   }
 
-  const settled = () => Object.fromEntries(Object.entries(missing).map(([key, m]) =>
+  // Champ que le code ajoute lui-même à ses copies ({ ...user, selected: true }) : son absence sur une autre copie est normale.
+  const settled = () => Object.fromEntries(Object.entries(missing).filter(([key, m]) => !(m.copy && added.has(key))).map(([key, { copy, ...m }]) =>
     [key, !m.guarded && isPlanned(key, m.field.split(".").pop()) ? { ...m, guarded: true, elsewhere: true } : m]));
   const snapshot = () => ({ routes, missing: settled(), crashes, values, unmatched: [...unmatched], requests: {} });
   return {

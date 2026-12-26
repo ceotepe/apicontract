@@ -14,6 +14,7 @@ const COLUMN_KEYS = new Set(["field", "accessorKey", "dataIndex", "dataKey"]);
 const COMPUTED_COLUMN = new Set(["valueGetter", "getActions", "accessorFn"]);
 const RENDERERS = new Set(["renderCell", "cell", "render"]);
 const PREDICATES = new Set(["some", "every", "filter", "find", "findIndex", "findLast"]);
+const isJsx = (n) => n?.type === "CallExpression" && /^_*(jsxs?(DEV)?|createElement|cloneElement)\d*$/.test(n.callee.name ?? n.callee.property?.name ?? "");
 const isFunction = (n) => /Function/.test(n.type);
 
 const children = (node) => Object.entries(node).flatMap(([key, v]) =>
@@ -66,7 +67,7 @@ export function instrument(code, { file = "" } = {}) {
   const columns = {};
   const column = (node, parent) => {
     // <Champ field="nom" /> est une propriété de composant, pas une colonne. dataKey, lui, s'écrit ainsi (Recharts).
-    const jsx = parent?.type === "CallExpression" && /^_*(jsxs?(DEV)?|createElement)\d*$/.test(parent.callee.name ?? parent.callee.property?.name ?? "");
+    const jsx = isJsx(parent);
     const props = node.properties.filter((p) => p.type === "Property" && !p.computed);
     const nameOf = (p) => p.key.name ?? String(p.key.value);
     const field = props.find((p) => COLUMN_KEYS.has(nameOf(p)) && !(jsx && nameOf(p) === "field") && typeof p.value.value === "string" && /^[A-Za-z_]\w*$/.test(p.value.value));
@@ -112,6 +113,23 @@ export function instrument(code, { file = "" } = {}) {
     }
   };
   const returned = (node, name) => { if (name && node?.type === "ObjectExpression") { fields(node, `${name}, "ret"`); spreads(node, `${name}, "ret"`); } };
+  // { ...user, x: 1 } : la copie reste suivie. Pas les propriétés d'un composant : <Fiche {...user} />.
+  const copied = (node, sources) => {
+    if (!sources.length || suspends(node)) return;
+    wrap(node, "__apc.m(__apc.l(), ", ")");
+    for (const x of sources) wrap(x, "__apc.e(", ")");
+  };
+  // const { id, ...reste } = user
+  let rests = 0;
+  const restOf = ({ id, init }) => {
+    const rest = id.type === "ObjectPattern" && id.properties.at(-1);
+    if (!init || rest?.type !== "RestElement" || rest.argument.type !== "Identifier" || suspends(init) || suspends(id)) return;
+    const removed = id.properties.slice(0, -1).filter((p) => !p.computed).map((p) => p.key.name ?? String(p.key.value));
+    const copy = `__apc_rest${rests++}`;
+    s.overwrite(rest.argument.start, rest.argument.end, copy);
+    wrap(init, "(__apc.l(), __apc.e(", "))");
+    s.appendLeft(init.end, `, ${rest.argument.name} = __apc.r(${JSON.stringify(removed)}, ${copy})`);
+  };
   const names = new Map(); // fonction → nom sous lequel elle est appelée
 
   const visit = (node, parent, slot, block, fn) => {
@@ -120,7 +138,11 @@ export function instrument(code, { file = "" } = {}) {
     if (isFunction(node)) { fn = node; if (node.type === "ArrowFunctionExpression" && node.expression) returned(node.body, names.get(node)); }
     if (node.type === "Program" || node.type === "BlockStatement") { declarations(node, node.type === "Program"); block = node.type === "Program" ? null : node; }
     switch (node.type) {
-      case "ObjectExpression": column(node, parent); break;
+      case "ObjectExpression":
+        column(node, parent);
+        if (!isJsx(parent)) copied(node, node.properties.filter((p) => p.type === "SpreadElement").map((p) => p.argument));
+        break;
+      case "VariableDeclaration": if (!/^For/.test(parent?.type)) node.declarations.forEach(restOf); break;
       case "ReturnStatement": returned(node.argument, names.get(fn)); break;
       case "ImportDeclaration": return;
       case "CatchClause":
@@ -181,6 +203,7 @@ export function instrument(code, { file = "" } = {}) {
         if (callee.type === "Identifier" && NUMERIC.has(callee.name) && !checked && args[0] && args[0].type !== "SpreadElement") wrap(args[0], `__apc.q("${callee.name}", `, ")");
         if (callee.type === "MemberExpression" && callee.object.type === "ArrayExpression" && !callee.computed && callee.property.name === "includes" && args.length === 1 && args[0].type !== "SpreadElement") compared(args[0], callee.object.elements);
         if (callee.type !== "MemberExpression" || callee.computed) break;
+        if (callee.object.name === "Object" && callee.property.name === "assign" && args[0]?.type === "ObjectExpression" && args.every((x) => x.type !== "SpreadElement")) copied(node, args.slice(1));
         // [a.ville, a.pays].filter(Boolean) : les champs absents sont retirés.
         if (callee.object.type === "ArrayExpression" && callee.property.name === "filter" && args[0]?.name === "Boolean") guard(callee.object, callee.object.elements.flatMap((e) => (e ? guardedNames(e) : [])));
         // Le résultat de ces fonctions est un test, comme dans un if.

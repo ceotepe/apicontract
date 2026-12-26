@@ -52,7 +52,7 @@ Open `http://localhost:3031`, click **Save**, then open `http://localhost:3031/_
 You need Node 22.15 or later, a React front end served by Vite, using axios or `fetch`, and an API running locally. In your front-end folder:
 
 ```bash
-npm install --save-dev github:ceotepe/apicontract
+npm install --save-dev @ceo_tepe/apicontract
 ```
 
 Start your API, then:
@@ -73,7 +73,7 @@ If your front end calls the API with a full address, pass the name of the variab
 This finds fields that are sent but never read, without changing the API's code. In your API folder, install the package the same way, then start the API with:
 
 ```bash
-node --import @ceotepe/apicontract/register server.js
+node --import @ceo_tepe/apicontract/register server.js
 ```
 
 Findings go to the same report. If `watch` isn't on port 3031, set its address in `APICONTRACT_URL`. Ignored when `NODE_ENV=production`.

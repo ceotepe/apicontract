@@ -1,6 +1,6 @@
 {
-  "name": "@ceotepe/apicontract",
-  "version": "0.1.0",
+  "name": "@ceo_tepe/apicontract",
+  "version": "0.1.1",
   "description": "Finds mismatches between what your API sends and what your React front end reads, without types or OpenAPI",
   "keywords": [
     "api",

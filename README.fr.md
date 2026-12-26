@@ -52,7 +52,7 @@ Ouvre `http://localhost:3031`, clique sur **Save**, puis ouvre `http://localhost
 Il faut Node 22.15 ou plus récent, un front React servi par Vite, avec axios ou `fetch`, et une API locale. Dans le dossier de ton front :
 
 ```bash
-npm install --save-dev github:ceotepe/apicontract
+npm install --save-dev @ceo_tepe/apicontract
 ```
 
 Lance ton API, puis :
@@ -75,7 +75,7 @@ Si ton front appelle l'API avec une adresse complète, indique la variable qui l
 Pour repérer les champs envoyés mais jamais lus, sans modifier le code de l'API. Installe le paquet de la même façon dans le dossier de l'API, puis lance-la ainsi :
 
 ```bash
-node --import @ceotepe/apicontract/register server.js
+node --import @ceo_tepe/apicontract/register server.js
 ```
 
 Les constats rejoignent le même rapport. Si `watch` n'est pas sur le port 3031, indique son adresse dans `APICONTRACT_URL`. Ignoré si `NODE_ENV=production`.
@@ -148,7 +148,7 @@ flowchart LR
 <summary>Dans un test, sans Vite</summary>
 
 ```js
-import { watch } from "@ceotepe/apicontract";
+import { watch } from "@ceo_tepe/apicontract";
 const front = watch(); // watch({ fetch: true }) pour observer aussi fetch
 front.axios(axiosInstance);
 front.report();

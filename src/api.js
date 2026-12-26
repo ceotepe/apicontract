@@ -28,7 +28,10 @@ export function watchExpress({ reportTo, group } = {}) {
     if (!reportTo || timer) return;
     timer = setTimeout(() => {
       timer = null;
-      fetch(reportTo, { method: "POST", body: JSON.stringify({ id, session: snapshot() }) }).catch(() => {}); // serveur « watch » arrêté
+      const body = JSON.stringify({ id, session: snapshot() });
+      // Sans IPv6 (conteneur), Vite peut n'écouter que sur ::1 alors que « localhost » mène ici à 127.0.0.1.
+      const send = ([to, ...others]) => fetch(to, { method: "POST", body }).catch(() => (others.length ? send(others) : null)); // serveur « watch » arrêté
+      send([reportTo, ...(new URL(reportTo).hostname === "localhost" ? ["[::1]", "127.0.0.1"].map((h) => reportTo.replace("//localhost", `//${h}`)) : [])]);
     }, 1000);
     timer.unref();
   };

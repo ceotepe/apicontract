@@ -179,7 +179,8 @@ Sans annotation du code, il y a plus de fausses alertes.
 - Un champ parfois `null` au moment du `save` n'alerte pas s'il devient toujours `null` : c'est seulement affiché avec `--all`.
 - IndexedDB et les Web Workers refusent un objet observé.
 - Les exceptions sont reliées à un champ d'après les messages de Chrome et Node. Avec deux lectures très proches, le champ désigné peut être le mauvais.
-- Essayé avec Express 4, multer 1, Vite 5 et React 18.
+- Un champ absent lu sur une copie (`{ ...user }`, `Object.assign`, lodash, zod, `structuredClone`, valtio, brouillon Immer) n'est pas signalé par `watch` seul. `save` puis `check` suit encore la plupart des copies, mais pas les stores MobX.
+- Essayé avec Node 20.19 à 25, Vite 4 à 8, React 17 à 19, Express 4 et 5, npm, pnpm et yarn, sur macOS et Linux. Pas essayé sous Windows, ni dans Firefox ou Safari.
 
 ## Contribuer
 

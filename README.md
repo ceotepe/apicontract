@@ -144,7 +144,8 @@ flowchart LR
 - Changes of unit or date format aren't detected. A changed enum value is only detected if the code compares it.
 - Computed keys (`data[month]`) aren't tracked.
 - IndexedDB and Web Workers reject a watched object.
-- Tested with Express 4, multer 1, Vite 5 and React 18.
+- A missing field read on a copy (`{ ...user }`, `Object.assign`, lodash, zod, `structuredClone`, valtio, an Immer draft) isn't reported by `watch` alone. `save` then `check` still follows most copies, but not MobX stores.
+- Tested with Node 20.19 to 25, Vite 4 to 8, React 17 to 19, Express 4 and 5, npm, pnpm and yarn, on macOS and Linux. Not tested on Windows, nor in Firefox or Safari.
 
 The full list is in the [French README](README.fr.md#limites).
 

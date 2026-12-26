@@ -116,3 +116,20 @@ toutes deux sans effet : des champs absents que le code supporte sans que l'outi
 Les 2 manquées sont des champs parfois `null` qui le deviennent toujours. Ici, la panne touche toutes les requêtes d'une même route ;
 le même changement sur une seule requête parmi plusieurs passe plus souvent inaperçu, car le champ reste présent ailleurs.
 Le contrat avertit aussi pour 250 des 255 pannes sans effet sur le texte : les champs lus ont été testés en priorité.
+
+## Compatibilité et résistance (2026-12-26, version 0.1.4)
+| Essai | Résultat |
+|---|---|
+| Vite 4 à 8, React 17 à 19, Express 4 et 5, axios 0.27 et 1, npm, pnpm, yarn (8 combinaisons, version 0.1.3) | 8 sur 8 : les 5 problèmes de l'exemple, aux bonnes lignes |
+| Node 20.19, 22.12, 22.15, 23.11 et 25.0 (version 0.1.3) | 5 sur 5 |
+| Linux (conteneur) | tests réussis, rapport de l'API reçu |
+| 26 façons de charger ou transformer les données (React Query, SWR, Redux, MobX, zod…) | affichage identique avec et sans l'outil |
+| 467 120 opérations sur des objets aléatoires | aucune différence avec l'objet d'origine |
+| 3 856 fichiers de bibliothèques publiques | analysés sans erreur |
+| 199 320 calculs lodash, date-fns et ramda, avec et sans instrumentation | aucune différence due à l'outil |
+| 99 lectures de réponses anormales (500, HTML, vide, coupée, gzip, 60 000 lignes…) | aucune différence |
+| Liste de 10 000 lignes de 20 champs | environ 0,1 s de plus |
+
+Dans les 26 façons, un même champ mal nommé est lu : 15 cas sur 25 sont signalés sans contrat. Les 10 autres recopient les données avant de les lire.
+Une lecture correcte sert de témoin et n'est pas signalée.
+Pas testé : Windows, Firefox, Safari.

@@ -195,3 +195,26 @@ test("champs nommés comme des membres d'Object : toString, constructor", () => 
   assert.deepEqual(before.routes["GET /races"].constructor, { types: ["string"], always: true, read: true });
   assert.deepEqual(checkContract(before, session({ year: 2026 })).map((c) => `${c.kind} ${c.field}`), ["field-removed constructor"]);
 });
+
+test("XMLHttpRequest : texte puis JSON.parse, ou réponse json ; axios n'est pas compté deux fois", () => {
+  class Fake {
+    open() { this.readyState = 4; this.status = 200; }
+    get responseText() { return '{"user":{"full_name":"Ama"}}'; }
+    get response() { return this.responseType === "json" ? { user: { full_name: "Ama" } } : this.responseText; }
+  }
+  const before = globalThis.XMLHttpRequest;
+  globalThis.XMLHttpRequest = Fake;
+  const w = watch({ fetch: true });
+  const get = (url, type) => { const x = new Fake(); x.responseType = type; x.open("GET", url); return x; };
+  void JSON.parse(get("/api/text").responseText).user.fullName;
+  void JSON.parse(get("/api/body").response).user.fullName;
+  const json = get("/api/json", "json");
+  void json.response.user.fullName;
+  assert.equal(json.response, json.response);
+  function dispatchXhrRequest() { return get("/api/axios"); }
+  void JSON.parse(dispatchXhrRequest().responseText).user.fullName;
+  assert.deepEqual(w.report().map((c) => c.route).sort(), ["GET /api/body", "GET /api/json", "GET /api/text"]);
+  w.uninstall();
+  assert.equal(JSON.parse(get("/x").responseText).user.fullName, undefined);
+  globalThis.XMLHttpRequest = before;
+});

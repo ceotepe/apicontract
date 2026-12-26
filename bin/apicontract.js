@@ -10,7 +10,9 @@ import { isLocal, relay } from "../src/proxy.js";
 import { toHtml, toText } from "../src/report.js";
 import { apicontract } from "../src/vite.js";
 
-const { positionals: [command, dir], values: opt } = parseArgs({
+const fail = (message) => { console.error(message); process.exit(2); };
+const parsed = () => { try { return parseArgs(accepted); } catch (e) { return fail(`${e.message.split(". ")[0]}\napicontract --help`); } };
+const accepted = {
   allowPositionals: true,
   options: {
     port: { type: "string", default: "3031" }, api: { type: "string" },
@@ -18,9 +20,9 @@ const { positionals: [command, dir], values: opt } = parseArgs({
     "host-env": { type: "string", default: "VITE_HOST_API" }, fresh: { type: "boolean", default: false }, replace: { type: "boolean", default: false }, all: { type: "boolean", default: false },
     name: { type: "string" }, html: { type: "string" }, data: { type: "string" }, lang: { type: "string", default: "en" }, help: { type: "boolean", short: "h", default: false },
   },
-});
+};
+const { positionals: [command, dir], values: opt } = parsed();
 const say = messages(opt.lang);
-const fail = (message) => { console.error(message); process.exit(2); };
 if (opt.help || !["watch", "report", "save", "check"].includes(command) || !dir) { console.log(say.help); process.exit(opt.help ? 0 : 2); }
 if (!languages[opt.lang]) fail(`--lang: ${Object.keys(languages).join(", ")}`);
 
@@ -32,10 +34,12 @@ const parent = basename(dirname(client));
 const store = opt.data ? resolve(opt.data) : here.split(/[\\/]/).includes("node_modules") ? resolve(".apicontract") : join(here, "reports");
 const data = join(store, opt.name ?? (["client", "front", "frontend", "web"].includes(basename(client)) ? parent : basename(client)));
 const files = { session: join(data, "session.json"), contract: join(data, "contract.json"), config: join(data, "ignore.json") };
-const read = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null);
+const read = (file) => { try { return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null; } catch { return fail(say.unreadable(file)); } };
 const ignore = read(files.config) ?? [];
 
 if (command === "watch") {
+  if (!/^\d{1,5}$/.test(opt.port) || opt.port < 1 || opt.port > 65535) fail(say.badPort(opt.port));
+  if (/^(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(opt.api ?? "")) opt.api = `http://${opt.api}`;
   if (opt.api && !isLocal(opt.api)) fail(say.localOnly);
   process.chdir(client);
   process.env[opt["host-env"]] = "";
@@ -54,7 +58,10 @@ if (command === "watch") {
   const own = (config.plugins ?? []).flat(Infinity).filter((p) => p && p.name !== "vite-plugin-checker"); // ESLint tourne déjà ailleurs
   config.plugins = [...own, ...apicontract({ sessionFile: files.session, contractFile: files.contract, ignore, lang: opt.lang, fresh: opt.fresh })];
   const server = await vite.createServer(config);
-  await server.listen();
+  try { await server.listen(); } catch (e) {
+    if (!/already in use|EADDRINUSE/.test(e.message)) throw e;
+    fail(say.busyPort(opt.port));
+  }
   server.printUrls();
   console.log(say.relayed(api, `http://localhost:${opt.port}/__apicontract`));
 } else {

@@ -44,6 +44,14 @@ function patch(owner, name, make) {
   return () => { owner[name] = original; };
 }
 
+/** Même chose pour une propriété calculée ; make reçoit la valeur d'origine et l'objet. */
+function patchGetter(owner, name, make) {
+  const original = owner && Object.getOwnPropertyDescriptor(owner, name);
+  if (!original?.get || !original.configurable) return () => {};
+  Object.defineProperty(owner, name, { ...original, get() { return make(original.get.call(this), this); } });
+  return () => Object.defineProperty(owner, name, original);
+}
+
 // structuredClone et BroadcastChannel refusent un Proxy : on retente avec une copie simple.
 const retryPlain = (original) => function patched(value, ...rest) {
   try { return original.call(this, value, ...rest); } catch (e) {
@@ -228,15 +236,17 @@ export function watch({ fetch: withFetch = false } = {}) {
     }));
     // JSON.parse(await res.text()) : le texte reçu est retenu jusqu'à sa lecture par JSON.parse.
     const texts = new Map();
+    const keep = (text, from) => {
+      if (!/^\s*[[{]/.test(text)) return;
+      texts.set(text, from);
+      if (texts.size > 20) texts.delete(texts.keys().next().value);
+    };
     undo.push(patch(globalThis.Response?.prototype, "text", (original) => async function patched() {
       const text = await original.call(this);
       if (!methods.has(this)) return text;
       const route = routeOf(methods.get(this), this.url);
       wrap(text, route, this.status);
-      if (/^\s*[[{]/.test(text)) {
-        texts.set(text, { route, status: this.status });
-        if (texts.size > 20) texts.delete(texts.keys().next().value);
-      }
+      keep(text, { route, status: this.status });
       return text;
     }));
     undo.push(patch(JSON, "parse", (original) => function parse(text, reviver) {
@@ -245,6 +255,25 @@ export function watch({ fetch: withFetch = false } = {}) {
       if (!from) return data;
       texts.delete(text);
       return wrap(data, from.route, from.status);
+    }));
+    // XMLHttpRequest direct, superagent, jQuery… axios est déjà suivi par ses intercepteurs.
+    const calls = new WeakMap(); // requête → { route, body }
+    const xhr = globalThis.XMLHttpRequest?.prototype;
+    undo.push(patch(xhr, "open", (original) => function open(method, url, ...rest) {
+      if (/dispatchXhrRequest|xhrAdapter/.test(new Error().stack)) calls.delete(this); else calls.set(this, { route: routeOf(method, String(url)) });
+      return original.call(this, method, url, ...rest);
+    }));
+    undo.push(patchGetter(xhr, "responseText", (text, request) => {
+      const call = calls.get(request);
+      if (call && request.readyState === 4) { wrap(text, call.route, request.status); keep(text, { route: call.route, status: request.status }); }
+      return text;
+    }));
+    undo.push(patchGetter(xhr, "response", (body, request) => {
+      const call = calls.get(request);
+      if (!call || request.readyState !== 4) return body;
+      if (typeof body === "string") { keep(body, { route: call.route, status: request.status }); return body; }
+      if (request.responseType !== "json") return body;
+      return (call.body ??= { value: wrap(body, call.route, request.status) }).value;
     }));
   }
 

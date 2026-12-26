@@ -204,7 +204,7 @@ function paramSpec(param, root) {
   const spec = { n: inner.name, s: param === inner ? stateOf(inner, root) : 1, k: {}, r: 1 };
   const uses = usesOf(inner.name, root, inner);
   if (!uses) return { n: inner.name, s: 0 };
-  const members = {};
+  const members = Object.create(null); // sans prototype : un champ peut s'appeler toString ou constructor
   const note = (key, state) => { (members[key] ??= []).push(...(Array.isArray(state) ? state : [state])); };
   const rest = [];
   for (const path of uses) {

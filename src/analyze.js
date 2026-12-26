@@ -66,7 +66,7 @@ export function mergeSessions(sessions) {
   const out = { routes: {}, missing: {}, crashes: {}, values: {}, unmatched: [], requests: {} };
   for (const s of sessions) {
     for (const [route, { shape, read }] of Object.entries(s.routes ?? {})) {
-      const r = (out.routes[route] ??= { shape: {}, read: [] });
+      const r = (out.routes[route] ??= { shape: Object.create(null), read: [] });
       mergeShapes(r.shape, shape);
       r.read = [...new Set([...r.read, ...read])];
     }

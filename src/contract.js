@@ -5,7 +5,7 @@ import { parentPath } from "./observe.js";
 export function makeContract(session) {
   const routes = {};
   for (const [route, { shape, read }] of Object.entries(session.routes).sort(([a], [b]) => a.localeCompare(b))) {
-    const fields = {};
+    const fields = Object.create(null); // un champ peut s'appeler constructor
     for (const path of Object.keys(shape).sort()) {
       const parent = path ? shape[parentPath(path)] : null;
       const objects = parent?.objects ?? shape[path].n; // parent parfois null : seuls les objets comptent
@@ -22,9 +22,9 @@ export function mergeContracts(old, now) {
   for (const [route, fields] of Object.entries(now.routes)) {
     const before = routes[route];
     if (!before) { routes[route] = fields; continue; }
-    const merged = {};
+    const merged = Object.create(null);
     for (const path of [...new Set([...Object.keys(before), ...Object.keys(fields)])].sort()) {
-      const [a, b] = [before[path], fields[path]];
+      const [a, b] = [before, fields].map((x) => (Object.hasOwn(x, path) ? x[path] : undefined));
       if (a && b) { merged[path] = { types: [...new Set([...a.types, ...b.types])].sort(), always: a.always && b.always, read: a.read || b.read }; continue; }
       // Absent d'un côté : facultatif seulement si son parent était bien là.
       const parent = (a ? fields : before)[parentPath(path)];

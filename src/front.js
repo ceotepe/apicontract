@@ -101,8 +101,8 @@ export function watch({ fetch: withFetch = false } = {}) {
 
   const wrap = (data, route, status) => {
     if (typeof data === "string" && status === 404 && /Cannot (GET|POST|PUT|PATCH|DELETE) \//.test(data)) unmatched.add(route);
-    if (!isPlain(data)) return data;
-    const known = (routes[route] ??= { shape: {}, read: [] });
+    if (!isPlain(data) || rawOf(data) !== data) return data; // déjà observé
+    const known = (routes[route] ??= { shape: Object.create(null), read: [] });
     mergeShapes(known.shape, shapeOf(data));
     return observe(data, {
       onMissing: (field, parent, name) => {
@@ -220,6 +220,31 @@ export function watch({ fetch: withFetch = false } = {}) {
     undo.push(patch(globalThis.Response?.prototype, "json", (original) => async function patched() {
       const data = await original.call(this);
       return methods.has(this) ? wrap(data, routeOf(methods.get(this), this.url), this.status) : data;
+    }));
+    undo.push(patch(globalThis.Response?.prototype, "clone", (original) => function patched() {
+      const copy = original.call(this);
+      if (methods.has(this)) methods.set(copy, methods.get(this));
+      return copy;
+    }));
+    // JSON.parse(await res.text()) : le texte reçu est retenu jusqu'à sa lecture par JSON.parse.
+    const texts = new Map();
+    undo.push(patch(globalThis.Response?.prototype, "text", (original) => async function patched() {
+      const text = await original.call(this);
+      if (!methods.has(this)) return text;
+      const route = routeOf(methods.get(this), this.url);
+      wrap(text, route, this.status);
+      if (/^\s*[[{]/.test(text)) {
+        texts.set(text, { route, status: this.status });
+        if (texts.size > 20) texts.delete(texts.keys().next().value);
+      }
+      return text;
+    }));
+    undo.push(patch(JSON, "parse", (original) => function parse(text, reviver) {
+      const data = original.call(this, text, reviver);
+      const from = texts.size && typeof text === "string" ? texts.get(text) : null;
+      if (!from) return data;
+      texts.delete(text);
+      return wrap(data, from.route, from.status);
     }));
   }
 

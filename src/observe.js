@@ -87,7 +87,7 @@ export function observe(root, handlers) {
 }
 
 /** Forme d'une valeur JSON, sans aucune valeur : { "items[].name": { n, types: ["string"], secret? } } */
-export function shapeOf(value, path = "", out = {}) {
+export function shapeOf(value, path = "", out = Object.create(null)) {
   const entry = (out[path] ??= { n: 0, types: [] });
   entry.n++;
   const type = typeOf(value);

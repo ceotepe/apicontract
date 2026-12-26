@@ -143,13 +143,15 @@ test("relais : reprend les règles du front, avec l'adresse habituelle dans Orig
     events.proxyReq({ getHeader: (k) => headers[k], setHeader: (k, v) => { headers[k] = v; } });
     return headers;
   };
-  const own = { "/api": { target: "http://localhost:4000", changeOrigin: false }, "/auth": "http://localhost:4000", "/files": { target: "http://localhost:9000" }, "/cdn": "https://cdn.example.com" };
+  const own = { "/api": { target: "http://localhost:4000", changeOrigin: false }, "/auth": "http://localhost:4000", "/files": { target: "http://localhost:9000" }, "/cdn": "https://cdn.example.com", "/ws": { target: "ws://127.0.0.1:4000", ws: true } };
   const r = relay({ port: 5180, proxy: own }, {});
   assert.equal(r.api, "http://localhost:4000");
-  assert.deepEqual(Object.entries(r.proxy).map(([k, v]) => `${k} ${v.target}`), ["/api http://localhost:4000", "/auth http://localhost:4000", "/files http://localhost:9000"]);
+  assert.deepEqual(Object.entries(r.proxy).map(([k, v]) => `${k} ${v.target}`), ["/api http://localhost:4000", "/auth http://localhost:4000", "/files http://localhost:9000", "/ws http://localhost:4000"]);
   assert.deepEqual(r.skipped, ["/cdn"]);
   assert.deepEqual(seen(r.proxy["/api"], { origin: "http://localhost:3031", host: "localhost:3031" }), { origin: "http://localhost:5180", host: "localhost:5180" });
   assert.deepEqual(seen(r.proxy["/auth"], { host: "localhost:4000" }), { host: "localhost:4000" });
+
+  assert.equal(r.proxy["/ws"].ws, true);
 
   const moved = relay({ port: 5180, proxy: own }, { api: "http://localhost:8801" });
   assert.deepEqual([moved.proxy["/api"].target, moved.proxy["/files"].target], ["http://localhost:8801", "http://localhost:9000"]);
@@ -158,4 +160,38 @@ test("relais : reprend les règles du front, avec l'adresse habituelle dans Orig
   assert.deepEqual(Object.keys(direct.proxy), ["/api", "/socket.io", "/uploads", "/public"]);
   assert.equal(seen(direct.proxy["/api"], { origin: "http://localhost:3031", host: "localhost:8800" }).origin, "http://localhost:3030");
   assert.deepEqual(relay({ proxy: { "/api": "https://prod.example.com" } }, {}).proxy["/api"].target, "http://localhost:3000");
+});
+
+test("fetch lu par text() puis JSON.parse, et par clone()", async () => {
+  const [original, parse] = [globalThis.fetch, JSON.parse];
+  globalThis.fetch = async () => new Response(JSON.stringify({ user: { full_name: "Ama" } }));
+  const w = watch({ fetch: true });
+  const data = JSON.parse(await (await fetch("/api/me", { method: "POST" })).text());
+  void data.user.fullName;
+  assert.equal(w.report()[0].findings[0].field, "user.fullName");
+  const copy = await (await fetch("/api/copy")).clone().json();
+  void copy.user.phone;
+  assert.ok(w.report().some((c) => c.findings.some((f) => f.field === "user.phone")));
+  const other = JSON.parse('{"a":1}'); // texte sans rapport avec une réponse
+  void other.b;
+  assert.equal(w.report().flatMap((c) => c.findings).length, 2);
+  w.uninstall();
+  globalThis.fetch = original;
+  assert.equal(JSON.parse, parse);
+});
+
+test("champs nommés comme des membres d'Object : toString, constructor", () => {
+  const code = "export function show(row) { return row.toString() + row.constructor.name + row.valueOf(); }";
+  assert.doesNotThrow(() => instrument(code, { file: "/a.js" }));
+  const session = (body) => {
+    const w = watch();
+    const app = { interceptors: { response: { use: (ok) => { app.ok = ok; return 0; }, eject() {} } } };
+    w.axios(app);
+    void app.ok({ data: body, status: 200, config: { method: "get", url: "/races" } }).data.constructor;
+    w.uninstall();
+    return mergeSessions([JSON.parse(JSON.stringify(w.snapshot()))]);
+  };
+  const before = makeContract(session({ constructor: "Ferrari", year: 2026 }));
+  assert.deepEqual(before.routes["GET /races"].constructor, { types: ["string"], always: true, read: true });
+  assert.deepEqual(checkContract(before, session({ year: 2026 })).map((c) => `${c.kind} ${c.field}`), ["field-removed constructor"]);
 });

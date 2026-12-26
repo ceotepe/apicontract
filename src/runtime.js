@@ -82,7 +82,7 @@ export function activate({ onError, onNaN, onAxios, onCompare, onLookup }) {
   });
   apc.pending.splice(0).forEach((x) => onAxios?.(x));
   return {
-    columnOf: (key) => apc.columns?.[key],
+    columnOf: (key) => (apc.columns && Object.hasOwn(apc.columns, key) ? apc.columns[key] : undefined),
     isGuarded: (key) => stack.some((names) => Array.isArray(names) && (names.includes(key) || names.includes("*"))),
     /** Destinataire du champ en cours de lecture, s'il est transmis tel quel. */
     receiverOf(name) {

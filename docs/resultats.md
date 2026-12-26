@@ -99,3 +99,20 @@ Deux applications React et Express publiques, choisies sans connaître leur code
 Sur les 7 manquées, 6 sont des champs parfois `null` qui le deviennent toujours : le contrat l'indique sans en faire une erreur.
 La septième porte sur un champ que l'écran ne lisait pas, sans doute un défaut de la mesure.
 Le contrat avertit aussi pour 186 des 342 pannes sans effet sur le texte, souvent des identifiants utilisés par les boutons.
+
+### Deux autres applications (même jour)
+Une caisse de magasin et un tableau de bord, en TypeScript. Le tableau de bord démarre avec la version 0.1.2 installée depuis npm, la caisse aussi, mais deux défauts apparaissent :
+
+- **Réponses lues par `res.text()` puis `JSON.parse()` :** elles n'étaient pas suivies. La caisse passe de 1 à 12 routes observées.
+- **Fichiers utilisant un nom comme `toString` :** 6 fichiers du tableau de bord n'étaient pas analysés, d'où une fausse alerte.
+
+Les deux sont corrigés dans la version 0.1.3. Il reste alors 0 cause « probable » sur la caisse et 2 sur le tableau de bord,
+toutes deux sans effet : des champs absents que le code supporte sans que l'outil le voie.
+
+| Pannes simulées visibles, 11 écrans | Sans contrat | Avec contrat |
+|---|---|---|
+| 139 (394 jouées sur 2697 possibles) | 94 (68 %) | **137 (99 %)** |
+
+Les 2 manquées sont des champs parfois `null` qui le deviennent toujours. Ici, la panne touche toutes les requêtes d'une même route ;
+le même changement sur une seule requête parmi plusieurs passe plus souvent inaperçu, car le champ reste présent ailleurs.
+Le contrat avertit aussi pour 250 des 255 pannes sans effet sur le texte : les champs lus ont été testés en priorité.

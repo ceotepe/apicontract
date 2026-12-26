@@ -7,6 +7,7 @@ import axios from "axios";
 import { similar } from "../src/analyze.js";
 import { analyze, checkContract, instrument, makeContract, mergeSessions, watch } from "../src/index.js";
 import { languages } from "../src/messages.js";
+import { relay } from "../src/proxy.js";
 import { toHtml, toText } from "../src/report.js";
 
 const fake = (...bodies) => axios.create({ adapter: async (config) => ({ data: bodies.shift(), status: 200, statusText: "OK", headers: {}, config }) });
@@ -132,4 +133,29 @@ test("commande : save puis check, codes de sortie, API distante refusée", async
 test("messages : l'anglais et le français ont les mêmes clés, de même forme", () => {
   const shape = (l) => Object.entries(l).map(([k, v]) => `${k} ${typeof v === "function" ? v.length : typeof v}`).sort();
   assert.deepEqual(shape(languages.fr), shape(languages.en));
+});
+
+test("relais : reprend les règles du front, avec l'adresse habituelle dans Origin et Host", () => {
+  const seen = (rule, start) => {
+    const headers = { ...start };
+    const events = {};
+    rule.configure({ on: (name, fn) => { events[name] = fn; } }, {});
+    events.proxyReq({ getHeader: (k) => headers[k], setHeader: (k, v) => { headers[k] = v; } });
+    return headers;
+  };
+  const own = { "/api": { target: "http://localhost:4000", changeOrigin: false }, "/auth": "http://localhost:4000", "/files": { target: "http://localhost:9000" }, "/cdn": "https://cdn.example.com" };
+  const r = relay({ port: 5180, proxy: own }, {});
+  assert.equal(r.api, "http://localhost:4000");
+  assert.deepEqual(Object.entries(r.proxy).map(([k, v]) => `${k} ${v.target}`), ["/api http://localhost:4000", "/auth http://localhost:4000", "/files http://localhost:9000"]);
+  assert.deepEqual(r.skipped, ["/cdn"]);
+  assert.deepEqual(seen(r.proxy["/api"], { origin: "http://localhost:3031", host: "localhost:3031" }), { origin: "http://localhost:5180", host: "localhost:5180" });
+  assert.deepEqual(seen(r.proxy["/auth"], { host: "localhost:4000" }), { host: "localhost:4000" });
+
+  const moved = relay({ port: 5180, proxy: own }, { api: "http://localhost:8801" });
+  assert.deepEqual([moved.proxy["/api"].target, moved.proxy["/files"].target], ["http://localhost:8801", "http://localhost:9000"]);
+
+  const direct = relay({ port: 3030 }, { api: "http://localhost:8800" }); // front sans relais : il appelle l'API directement
+  assert.deepEqual(Object.keys(direct.proxy), ["/api", "/socket.io", "/uploads", "/public"]);
+  assert.equal(seen(direct.proxy["/api"], { origin: "http://localhost:3031", host: "localhost:8800" }).origin, "http://localhost:3030");
+  assert.deepEqual(relay({ proxy: { "/api": "https://prod.example.com" } }, {}).proxy["/api"].target, "http://localhost:3000");
 });

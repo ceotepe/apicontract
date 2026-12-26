@@ -66,7 +66,7 @@ Les messages sont en anglais par défaut ; `--lang fr` les affiche en français.
 1. Parcours tes écrans sur `http://localhost:3031`.
 2. Lis le rapport sur `http://localhost:3031/__apicontract`.
 
-Si ton front appelle l'API avec une adresse complète, indique la variable qui la contient avec `--host-env` (`VITE_HOST_API` par défaut). Si ton API n'accepte que certaines origines, indique l'une d'elles avec `--origin`. `--help` donne toutes les options.
+`--api` est facultatif si ta configuration Vite relaie déjà `/api` vers une adresse locale : APIContract suit les mêmes règles (`server.proxy`). Si ton front appelle l'API avec une adresse complète, indique la variable qui la contient avec `--host-env` (`VITE_HOST_API` par défaut). Si ton API n'accepte que certaines origines, indique l'une d'elles avec `--origin`. `--help` donne toutes les options.
 
 > **Attention :** tout est transmis à ton API, y compris les écritures. Utilise une base de développement. Seule une API locale est acceptée.
 

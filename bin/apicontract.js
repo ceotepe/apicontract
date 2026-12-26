@@ -6,14 +6,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { analyze, checkContract, makeContract, mergeContracts, mergeSessions } from "../src/index.js";
 import { languages, messages } from "../src/messages.js";
+import { isLocal, relay } from "../src/proxy.js";
 import { toHtml, toText } from "../src/report.js";
 import { apicontract } from "../src/vite.js";
 
 const { positionals: [command, dir], values: opt } = parseArgs({
   allowPositionals: true,
   options: {
-    port: { type: "string", default: "3031" }, api: { type: "string", default: "http://localhost:8800" },
-    origin: { type: "string", default: "http://localhost:3030" }, proxy: { type: "string", default: "/api,/socket.io,/uploads,/public" },
+    port: { type: "string", default: "3031" }, api: { type: "string" },
+    origin: { type: "string" }, proxy: { type: "string" },
     "host-env": { type: "string", default: "VITE_HOST_API" }, fresh: { type: "boolean", default: false }, replace: { type: "boolean", default: false }, all: { type: "boolean", default: false },
     name: { type: "string" }, html: { type: "string" }, data: { type: "string" }, lang: { type: "string", default: "en" }, help: { type: "boolean", short: "h", default: false },
   },
@@ -35,8 +36,7 @@ const read = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")
 const ignore = read(files.config) ?? [];
 
 if (command === "watch") {
-  const api = new URL(opt.api);
-  if (!["localhost", "127.0.0.1", "[::1]"].includes(api.hostname)) fail(say.localOnly);
+  if (opt.api && !isLocal(opt.api)) fail(say.localOnly);
   process.chdir(client);
   process.env[opt["host-env"]] = "";
   const require = createRequire(join(client, "package.json"));
@@ -44,17 +44,19 @@ if (command === "watch") {
   try { vitePackage = require.resolve("vite/package.json"); } catch { fail(say.noVite(client)); }
   const vite = await import(pathToFileURL(join(dirname(vitePackage), "dist/node/index.js")).href);
   const loaded = await vite.loadConfigFromFile({ command: "serve", mode: "development" }, undefined, client);
-  const proxy = Object.fromEntries(opt.proxy.split(",").map((p) => [p, { target: api.origin, changeOrigin: true, ws: p === "/socket.io", headers: { origin: opt.origin } }]));
+  const { proxy, api, skipped } = relay(loaded?.config?.server, { api: opt.api, origin: opt.origin, paths: opt.proxy?.split(",") });
+  if (skipped.length) console.warn(say.skipped(skipped.join(", ")));
   const config = vite.mergeConfig(loaded?.config ?? {}, {
     configFile: false, root: client, cacheDir: join(here, ".cache", basename(data)),
-    server: { port: Number(opt.port), strictPort: true, proxy, open: false, fs: { allow: [client, here] } },
+    server: { port: Number(opt.port), strictPort: true, open: false, fs: { allow: [client, here] } },
   });
+  config.server.proxy = proxy; // remplace les règles du front au lieu de s'y ajouter
   const own = (config.plugins ?? []).flat(Infinity).filter((p) => p && p.name !== "vite-plugin-checker"); // ESLint tourne déjà ailleurs
   config.plugins = [...own, ...apicontract({ sessionFile: files.session, contractFile: files.contract, ignore, lang: opt.lang, fresh: opt.fresh })];
   const server = await vite.createServer(config);
   await server.listen();
   server.printUrls();
-  console.log(say.relayed(api.origin, `http://localhost:${opt.port}/__apicontract`));
+  console.log(say.relayed(api, `http://localhost:${opt.port}/__apicontract`));
 } else {
   const raw = read(files.session);
   if (!raw) fail(say.noSession);

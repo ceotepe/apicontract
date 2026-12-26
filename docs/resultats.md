@@ -80,3 +80,22 @@ Les six anciennes sont maintenant « à vérifier ». Après les corrections fai
 - Exemple : l'API envoie un indicateur sous un nom, l'écran en lit un autre, proche. Le mauvais bouton s'affiche.
 - Trouvé « à vérifier » : un total absent de la réponse, une carte affiche donc toujours 0.
 - Le contrat enregistré la veille a signalé un seul changement sur un champ lu : le retrait volontaire d'un champ sensible.
+
+## Deux applications open source (2026-12-26)
+Deux applications React et Express publiques, choisies sans connaître leur code, lancées sans accès extérieur.
+
+- **Lancement :** l'une a fonctionné du premier coup. L'autre refusait toutes les requêtes, car la version 0.1.1 ne suivait pas
+  les règles de relais du front. Corrigé dans la version 0.1.2.
+- **Relecture des causes « probables » :** 0 sur la première, 4 sur la seconde. 2 contiennent un vrai bug visible
+  (« NaN undefined » affiché à la place de la mémoire, durée de fonctionnement toujours « N/A »), 2 signalent des absences que
+  l'écran supporte bien, dont une fausse alerte nette. La règle n'a pas été ajustée pour ces cas.
+- **Pannes simulées :** les réponses réelles sont rejouées avec une panne à la fois, sur 10 écrans. 733 pannes jouées sur 1834 possibles,
+  tirées au hasard, les champs lus en priorité.
+
+| Pannes visibles | Sans contrat | Avec contrat |
+|---|---|---|
+| 391 | 232 (59 %) | **384 (98 %)** |
+
+Sur les 7 manquées, 6 sont des champs parfois `null` qui le deviennent toujours : le contrat l'indique sans en faire une erreur.
+La septième porte sur un champ que l'écran ne lisait pas, sans doute un défaut de la mesure.
+Le contrat avertit aussi pour 186 des 342 pannes sans effet sur le texte, souvent des identifiants utilisés par les boutons.

@@ -38,6 +38,7 @@ const en = {
   maybeNull: (types) => `${types} → may be null`,
   noPackage: (dir) => `No package.json in ${dir}`,
   localOnly: "Refused: only a local API can be watched.",
+  skipped: (paths) => `Not forwarded, because the target is not local: ${paths}`,
   noVite: (dir) => `Vite not found in ${dir}: install the front end's dependencies first.`,
   noSession: 'Nothing observed yet: run "apicontract watch" first.',
   noContract: 'No contract yet: run "apicontract save" first.',
@@ -52,9 +53,9 @@ const en = {
 
 Options
   --port 3031                      port of the watching server
-  --api http://localhost:8800      local API to forward to
-  --origin http://localhost:3030   origin the API already accepts
-  --proxy /api,/socket.io          forwarded paths
+  --api http://localhost:3000      local API to forward to (default: the target in the front end's Vite config)
+  --origin http://localhost:5173   origin the API already accepts (default: the front end's usual address)
+  --proxy /api,/socket.io          forwarded paths (default: those in the front end's Vite config)
   --host-env VITE_HOST_API         front-end variable holding the API address (emptied so requests go through the proxy)
   --all                            also show changes in fields the front end doesn't read
   --fresh                          forget previous sessions
@@ -102,6 +103,7 @@ const fr = {
   maybeNull: (types) => `${types} → null possible`,
   noPackage: (dir) => `Pas de package.json dans ${dir}`,
   localOnly: "Refus : l'observation ne se branche que sur une API locale.",
+  skipped: (paths) => `Non relayé, car la cible n'est pas locale : ${paths}`,
   noVite: (dir) => `Vite introuvable dans ${dir} : installe d'abord les dépendances du front.`,
   noSession: "Aucune session observée : lance d'abord « apicontract watch ».",
   noContract: "Aucun contrat : lance d'abord « apicontract save ».",
@@ -116,9 +118,9 @@ const fr = {
 
 Options
   --port 3031                      port du serveur d'observation
-  --api http://localhost:8800      API locale vers laquelle relayer
-  --origin http://localhost:3030   origine déjà acceptée par l'API
-  --proxy /api,/socket.io          chemins relayés
+  --api http://localhost:3000      API locale vers laquelle relayer (défaut : la cible dans la configuration Vite du front)
+  --origin http://localhost:5173   origine déjà acceptée par l'API (défaut : l'adresse habituelle du front)
+  --proxy /api,/socket.io          chemins relayés (défaut : ceux de la configuration Vite du front)
   --host-env VITE_HOST_API         variable du front contenant l'adresse de l'API (vidée pour passer par le relais)
   --all                            montre aussi les changements sur des champs que le front ne lit pas
   --fresh                          oublie les sessions précédentes

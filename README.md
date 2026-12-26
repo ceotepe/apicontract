@@ -64,7 +64,7 @@ npx apicontract watch . --api http://localhost:8800
 1. Browse your screens at `http://localhost:3031`.
 2. Read the report at `http://localhost:3031/__apicontract`.
 
-If your front end calls the API with a full address, pass the name of the variable that holds it with `--host-env` (default: `VITE_HOST_API`). If your API only accepts certain origins, pass one of them with `--origin`. `--help` lists every option.
+`--api` is optional when your Vite config already forwards `/api` to a local address: APIContract follows the same rules (`server.proxy`). If your front end calls the API with a full address, pass the name of the variable that holds it with `--host-env` (default: `VITE_HOST_API`). If your API only accepts certain origins, pass one of them with `--origin`. `--help` lists every option.
 
 > **Warning:** everything is forwarded to your API, including writes. Use a development database. Only a local API is accepted.
 
